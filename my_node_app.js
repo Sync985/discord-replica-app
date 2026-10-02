@@ -1,22 +1,35 @@
-import fs from 'fs/promises';
+import express from 'express'
+import "dotenv/config"
+import cors from 'cors'
 
-async function handleFile() {
-  const filePath = './data.txt';
 
-  try {
-    await fs.writeFile(filePath, 'Xin chào, đây là nội dung mới!\n', 'utf-8');
-    console.log('Ghi file thành công.');
 
-    await fs.appendFile(filePath, 'Dòng này được thêm vào sau.\n', 'utf-8');
-    console.log('Thêm nội dung thành công.');
+// import {PrismaClient} from './generated/prisma/index.js'
+import {con as sql, dbo as nosql} from './connection/config.js'
 
-    const content = await fs.readFile(filePath, 'utf-8');
-    console.log('--- Nội dung file ---');
-    console.log(content);
+const app = express();
+const port = process.env.PORT_SQL;
 
-  } catch (error) {
-    console.error('Đã xảy ra lỗi:', error.message);
+
+app.use(cors());
+app.use(express.json());
+
+
+sql.connect((err)=>{
+  if (err) {
+    console.error("SQL Connection Error:", err.message);
+  } else {
+    console.log("Connected!");
   }
-}
+});
 
-handleFile();
+
+
+// export const prisma = new PrismaClient()
+
+app.listen(port, "localhost", () => {
+  console.log(`\n=========================================`);
+  console.log(`🚀 ESPORT ANALYTICS SERVER IS RUNNING`);
+  console.log(`🌐 TẠI ĐÂY ĐỂ XEM GIAO DIỆN: http://localhost:${port}`);
+  console.log(`=========================================\n`);
+});
