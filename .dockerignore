@@ -1,0 +1,4 @@
+.env
+.git
+generated
+node_modules

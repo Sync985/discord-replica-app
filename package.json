@@ -4,7 +4,14 @@
   "description": "To make it easy for you to get started with GitLab, here's a list of recommended next steps.",
   "main": "db.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/services.test.js",
+    "start": "node scripts/start-services.js",
+    "start:auth": "node services/auth/index.js",
+    "start:user": "node services/user/index.js",
+    "start:server": "node services/server/index.js",
+    "start:channel": "node services/channel/index.js",
+    "start:role": "node services/role/index.js",
+    "migrate": "prisma migrate deploy"
   },
   "repository": {
     "type": "git",

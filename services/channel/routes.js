@@ -1,0 +1,193 @@
+import { Router } from "express";
+import {
+  asyncRoute,
+  HttpError,
+  requireAuth,
+  requireFields,
+} from "../common/http.js";
+import { requireServerCreator, requireServerMember } from "../common/domain.js";
+import { ServerRelations } from "../mongo/models.js";
+import {
+  createChannel,
+  createChannelMessage,
+  createConversation,
+  createDirectMessage,
+  deleteChannel,
+  deleteMessage,
+  getChannel,
+  listChannels,
+  listConversationMessages,
+  listConversations,
+  listMessages,
+  setChannelMemberAccess,
+  updateChannel,
+  updateMessage,
+} from "./service.js";
+
+const router = Router();
+router.serviceName = "Channel";
+router.use(requireAuth);
+
+router.get(
+  "/servers/:serverID/channels",
+  asyncRoute(async (req, res) => {
+    await requireServerMember(req.params.serverID, req.auth.email);
+    res.json(await listChannels(req.params.serverID));
+  }),
+);
+
+router.post(
+  "/channels",
+  asyncRoute(async (req, res) => {
+    requireFields(req.body, ["serverID", "channelName", "channelType"]);
+    await requireServerCreator(req.body.serverID, req.auth.email);
+    res.status(201).json(await createChannel(req.body));
+  }),
+);
+
+router.get(
+  "/channels/:channelID",
+  asyncRoute(async (req, res) => {
+    const channel = await getChannel(req.params.channelID);
+    await requireServerMember(channel.serverID, req.auth.email);
+    res.json(channel);
+  }),
+);
+
+router.patch(
+  "/channels/:channelID",
+  asyncRoute(async (req, res) => {
+    const channel = await getChannel(req.params.channelID);
+    await requireServerCreator(channel.serverID, req.auth.email);
+    res.json(await updateChannel(req.params.channelID, req.body));
+  }),
+);
+
+router.delete(
+  "/channels/:channelID",
+  asyncRoute(async (req, res) => {
+    const channel = await getChannel(req.params.channelID);
+    await requireServerCreator(channel.serverID, req.auth.email);
+    res.json(await deleteChannel(req.params.channelID));
+  }),
+);
+
+router.put(
+  "/channels/:channelID/authorized-members/:email",
+  asyncRoute(async (req, res) => {
+    res.json(
+      await setChannelMemberAccess(
+        req.params.channelID,
+        req.params.email.toLowerCase(),
+        req.auth.email,
+        true,
+      ),
+    );
+  }),
+);
+
+router.delete(
+  "/channels/:channelID/authorized-members/:email",
+  asyncRoute(async (req, res) => {
+    res.json(
+      await setChannelMemberAccess(
+        req.params.channelID,
+        req.params.email.toLowerCase(),
+        req.auth.email,
+        false,
+      ),
+    );
+  }),
+);
+
+router.get(
+  "/channels/:channelID/messages",
+  asyncRoute(async (req, res) => {
+    res.json(await listMessages(req.params.channelID, req.auth.email, req.query));
+  }),
+);
+
+router.post(
+  "/channels/:channelID/messages",
+  asyncRoute(async (req, res) => {
+    requireFields(req.body, ["content"]);
+    res.status(201).json(
+      await createChannelMessage(req.params.channelID, req.auth.email, req.body.content),
+    );
+  }),
+);
+
+router.patch(
+  "/messages/:messageID",
+  asyncRoute(async (req, res) => {
+    requireFields(req.body, ["content"]);
+    res.json(await updateMessage(req.params.messageID, req.auth.email, req.body.content));
+  }),
+);
+
+router.delete(
+  "/messages/:messageID",
+  asyncRoute(async (req, res) => {
+    res.json(await deleteMessage(req.params.messageID, req.auth.email));
+  }),
+);
+
+router.post(
+  "/conversations",
+  asyncRoute(async (req, res) => {
+    if (!Array.isArray(req.body.participantEmails)) {
+      throw new HttpError(400, "participantEmails must be an array.");
+    }
+    res.status(201).json(
+      await createConversation(req.body.participantEmails, req.auth.email),
+    );
+  }),
+);
+
+router.get(
+  "/conversations",
+  asyncRoute(async (req, res) => res.json(await listConversations(req.auth.email))),
+);
+
+router.get(
+  "/conversations/:conversationID/messages",
+  asyncRoute(async (req, res) => {
+    res.json(
+      await listConversationMessages(
+        req.params.conversationID,
+        req.auth.email,
+        req.query,
+      ),
+    );
+  }),
+);
+
+router.post(
+  "/conversations/:conversationID/messages",
+  asyncRoute(async (req, res) => {
+    requireFields(req.body, ["content"]);
+    res.status(201).json(
+      await createDirectMessage(
+        req.params.conversationID,
+        req.auth.email,
+        req.body.content,
+      ),
+    );
+  }),
+);
+
+router.get(
+  "/channels/:channelID/authorized-members",
+  asyncRoute(async (req, res) => {
+    const channel = await getChannel(req.params.channelID);
+    await requireServerCreator(channel.serverID, req.auth.email);
+    const document = await ServerRelations.findOne({ serverID: channel.serverID }).lean();
+    const embedded = document?.channels.find((entry) => entry.channelID === channel.channelID);
+    if (!embedded) {
+      throw new HttpError(404, "Channel membership data not found.");
+    }
+    res.json(embedded.authorizedMemberEmails);
+  }),
+);
+
+export default router;

@@ -5,7 +5,7 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
@@ -14,10 +14,51 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model UserInfo {
-  id String @id @default(cuid())
-  name String
-  email String @unique
-  PhoneNumber String
-  Country String 
+model User {
+  id       String       @id @default(cuid())
+  fullName String       @map("name")
+  email    String       @unique
+  phoneNum String       @map("PhoneNumber")
+  country  String       @map("Country")
+  account  UserAccount?
+
+  @@map("UserInfo")
+}
+
+model UserAccount {
+  email           String @id
+  userDescription String
+  password        String
+  avatarURL       String
+  discordName     String
+  idTag           String
+  aliases         String
+  user            User   @relation(fields: [email], references: [email], onDelete: Cascade)
+}
+
+model Server {
+  serverID   String    @id @default(cuid())
+  serverName String
+  avatarURL  String
+  roles      Role[]
+  channels   Channel[]
+}
+
+model Role {
+  roleID      String @id @default(cuid())
+  roleName    String
+  serverID    String
+  permissions String
+  color       String
+  server      Server @relation(fields: [serverID], references: [serverID], onDelete: Cascade)
+
+  @@unique([roleID, serverID])
+}
+
+model Channel {
+  channelID   String @id @default(cuid())
+  channelName String
+  channelType String
+  serverID    String
+  server      Server @relation(fields: [serverID], references: [serverID], onDelete: Cascade)
 }

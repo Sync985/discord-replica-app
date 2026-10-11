@@ -16,6 +16,10 @@ const client = new MongoClient(MONGO_URI);
 
 export const dbo = client.db("messagePlatform");
 
-// Kết nối MongoDB không làm crash server nếu Docker chưa khởi động
-mongoose.connect(MONGO_URI).catch(err => console.error("Mongoose connection error:", err.message));
+export async function connectMongo() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
 
+  return mongoose.connect(MONGO_URI);
+}

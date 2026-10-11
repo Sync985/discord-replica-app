@@ -1,5 +1,21 @@
 # fullstack-final
 
+## API services
+
+The API runs as five independent Express services. Set `JWT_SECRET` in `.env` to a random value of at least 32 characters and configure the SQL and MongoDB connection variables before starting them.
+
+Run all services with `npm start`, or start one with `npm run start:auth`, `npm run start:user`, `npm run start:server`, `npm run start:channel`, or `npm run start:role`. When running outside Docker, apply pending SQL migrations first with `npm run migrate`. `docker compose up --build` waits for both databases, applies migrations, and then starts the APIs.
+
+| Service | Default port | Main endpoints |
+| --- | ---: | --- |
+| Auth | 3000 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| User | 3001 | `GET /users`, `GET /users/:email`, `PATCH /users/:email`, `DELETE /users/:email` |
+| Server | 3002 | `/servers` CRUD and server member join/list/leave |
+| Channel | 3003 | `/channels` CRUD, channel access, channel messages, and direct-message conversations |
+| Role | 3004 | `/roles` CRUD and server member role assignment |
+
+All endpoints except `/health`, `/auth/register`, and `/auth/login` require an `Authorization: Bearer <token>` header. Authenticated requests receive a one-hour token from the auth service. Core entities are stored in MySQL; server membership, channel access, role assignments, conversations, and messages use MongoDB.
+
 
 
 ## Getting started
