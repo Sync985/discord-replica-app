@@ -1,9 +1,5 @@
 import { Router } from "express";
-import {
-  // asyncRoute,
-  requireAuth,
-  requireFields,
-} from "../common/http.js";
+import { requireAuth, requireFields } from "../common/http.js";
 import { requireServerCreator, requireServerMember } from "../common/domain.js";
 import {
   assignRole,
@@ -19,57 +15,55 @@ const router = Router();
 router.serviceName = "Role";
 router.use(requireAuth);
 
-router.get(
-  "/servers/:serverID/roles",
-  requireServerMember(req.params.serverID, req.auth.email),
-  listRoles(req.params.serverID)
-);
+router.get("/servers/:serverID/roles", async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  res.json(await listRoles(req.params.serverID));
+});
 
-router.post(
-  "/roles",
-  requireFields(req.body, ["serverID", "roleName", "permissions", "color"]),
-  requireServerCreator(req.body.serverID, req.auth.email),
-  createRole(req.body)
-);
+router.post("/roles", async (req, res) => {
+  requireFields(req.body, ["serverID", "roleName", "permissions", "color"]);
+  await requireServerCreator(req.body.serverID, req.auth.email);
+  res.status(201).json(await createRole(req.body));
+});
 
-router.get(
-  "/roles/:roleID",
-  getRole(req.params.roleID),
-  requireServerMember(role.serverID, req.auth.email),
-);
+router.get("/roles/:roleID", async (req, res) => {
+  const role = await getRole(req.params.roleID);
+  await requireServerMember(role.serverID, req.auth.email);
+  res.json(role);
+});
 
-router.patch(
-  "/roles/:roleID",
-  getRole(req.params.roleID),
-  requireServerCreator(role.serverID, req.auth.email),
-  updateRole(req.params.roleID, req.body)
-);
+router.patch("/roles/:roleID", async (req, res) => {
+  const role = await getRole(req.params.roleID);
+  await requireServerCreator(role.serverID, req.auth.email);
+  res.json(await updateRole(req.params.roleID, req.body));
+});
 
-router.delete(
-  "/servers/:serverID/members/:email/roles/:roleID",
-  requireServerCreator(req.params.serverID, req.auth.email),
-  unassignRole(
-    req.params.serverID,
-    req.params.email.toLowerCase(),
-    req.params.roleID,
-  )
-);
+router.delete("/servers/:serverID/members/:email/roles/:roleID", async (req, res) => {
+  await requireServerCreator(req.params.serverID, req.auth.email);
+  res.json(
+    await unassignRole(
+      req.params.serverID,
+      req.params.email.toLowerCase(),
+      req.params.roleID,
+    ),
+  );
+});
 
-router.put(
-  "/servers/:serverID/members/:email/roles/:roleID",
-  requireServerCreator(req.params.serverID, req.auth.email),
-  assignRole(
-    req.params.serverID,
-    req.params.email.toLowerCase(),
-    req.params.roleID,
-  ),
-);
+router.put("/servers/:serverID/members/:email/roles/:roleID", async (req, res) => {
+  await requireServerCreator(req.params.serverID, req.auth.email);
+  res.json(
+    await assignRole(
+      req.params.serverID,
+      req.params.email.toLowerCase(),
+      req.params.roleID,
+    ),
+  );
+});
 
-router.delete(
-  "/roles/:roleID",
-  getRole(req.params.roleID),
-  requireServerCreator(role.serverID, req.auth.email),
-  deleteRole(req.params.roleID, role.serverID)
-);
+router.delete("/roles/:roleID", async (req, res) => {
+  const role = await getRole(req.params.roleID);
+  await requireServerCreator(role.serverID, req.auth.email);
+  res.json(await deleteRole(req.params.roleID, role.serverID));
+});
 
 export default router;

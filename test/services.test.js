@@ -3,10 +3,26 @@ import crypto from "node:crypto";
 import test from "node:test";
 import { DirectMessageConversation, Message, ServerRelations } from "../services/mongo/models.js";
 import authRouter from "../services/auth/routes.js";
+import userRouter from "../services/user/routes.js";
+import serverRouter from "../services/server/routes.js";
+import channelRouter from "../services/channel/routes.js";
+import roleRouter from "../services/role/routes.js";
 import { createApp, createToken } from "../services/common/http.js";
 
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = crypto.randomBytes(48).toString("base64url");
+}
+
+async function startServer(router, t) {
+  const server = createApp(router).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(
+    () =>
+      new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+  );
+  return `http://127.0.0.1:${server.address().port}`;
 }
 
 test("all service routers and the generated Prisma client import", async () => {
@@ -20,16 +36,8 @@ test("all service routers and the generated Prisma client import", async () => {
 });
 
 test("auth API responds to health, rejects missing tokens, and accepts signed tokens", async (t) => {
-  const server = createApp(authRouter).listen(0, "127.0.0.1");
-  await new Promise((resolve) => server.once("listening", resolve));
-  t.after(
-    () =>
-      new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
-  );
+  const baseURL = await startServer(authRouter, t);
 
-  const baseURL = `http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(`${baseURL}/health`)).status, 200);
   assert.equal((await fetch(`${baseURL}/auth/me`)).status, 401);
   const me = await fetch(`${baseURL}/auth/me`, {
@@ -37,12 +45,153 @@ test("auth API responds to health, rejects missing tokens, and accepts signed to
   });
   assert.equal(me.status, 200);
   assert.deepEqual(await me.json(), { email: "test@example.com" });
-  const invalidRequest = await fetch(`${baseURL}/auth/register`, {
+
+  const invalidRegister = await fetch(`${baseURL}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   });
-  assert.equal(invalidRequest.status, 400);
+  assert.equal(invalidRegister.status, 400);
+
+  const invalidLogin = await fetch(`${baseURL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(invalidLogin.status, 400);
+});
+
+test("user API responds to health, requires auth, and validates profile ownership", async (t) => {
+  const baseURL = await startServer(userRouter, t);
+
+  assert.equal((await fetch(`${baseURL}/health`)).status, 200);
+  assert.equal((await fetch(`${baseURL}/users`)).status, 401);
+
+  const token = createToken("alice@example.com");
+
+  // Attempting to modify or delete another user's profile must return 403 Forbidden
+  const forbiddenPatch = await fetch(`${baseURL}/users/bob@example.com`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ fullName: "Bob" }),
+  });
+  assert.equal(forbiddenPatch.status, 403);
+
+  const forbiddenDelete = await fetch(`${baseURL}/users/bob@example.com`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(forbiddenDelete.status, 403);
+});
+
+test("server API responds to health, requires auth, and validates request payloads", async (t) => {
+  const baseURL = await startServer(serverRouter, t);
+
+  assert.equal((await fetch(`${baseURL}/health`)).status, 200);
+  assert.equal((await fetch(`${baseURL}/servers`)).status, 401);
+
+  const token = createToken("alice@example.com");
+
+  const invalidCreate = await fetch(`${baseURL}/servers`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidCreate.status, 400);
+
+  const invalidJoin = await fetch(`${baseURL}/servers/server-1/members`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ nickName: 12345 }),
+  });
+  assert.equal(invalidJoin.status, 400);
+});
+
+test("channel API responds to health, requires auth, and validates channel/message payloads", async (t) => {
+  const baseURL = await startServer(channelRouter, t);
+
+  assert.equal((await fetch(`${baseURL}/health`)).status, 200);
+  assert.equal((await fetch(`${baseURL}/servers/server-1/channels`)).status, 401);
+
+  const token = createToken("alice@example.com");
+
+  const invalidCreateChannel = await fetch(`${baseURL}/channels`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidCreateChannel.status, 400);
+
+  const invalidMessage = await fetch(`${baseURL}/channels/channel-1/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidMessage.status, 400);
+
+  const invalidPatchMessage = await fetch(`${baseURL}/messages/msg-1`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidPatchMessage.status, 400);
+
+  const invalidConversation = await fetch(`${baseURL}/conversations`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ participantEmails: "not-an-array" }),
+  });
+  assert.equal(invalidConversation.status, 400);
+
+  const invalidConvMessage = await fetch(`${baseURL}/conversations/conv-1/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidConvMessage.status, 400);
+});
+
+test("role API responds to health, requires auth, and validates role creation payload", async (t) => {
+  const baseURL = await startServer(roleRouter, t);
+
+  assert.equal((await fetch(`${baseURL}/health`)).status, 200);
+  assert.equal((await fetch(`${baseURL}/servers/server-1/roles`)).status, 401);
+
+  const token = createToken("alice@example.com");
+
+  const invalidCreateRole = await fetch(`${baseURL}/roles`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(invalidCreateRole.status, 400);
 });
 
 test("Mongo schemas validate nested relations and message scope", async () => {

@@ -1,9 +1,5 @@
 import { Router } from "express";
-import {
-  // asyncRoute,
-  requireAuth,
-  requireFields,
-} from "../common/http.js";
+import { HttpError, requireAuth, requireFields } from "../common/http.js";
 import { requireServerCreator, requireServerMember } from "../common/domain.js";
 import {
   createServer,
@@ -20,54 +16,50 @@ const router = Router();
 router.serviceName = "Server";
 router.use(requireAuth);
 
-router.get(
-  "/servers",
-  listServers()
-);
+router.get("/servers", async (req, res) => {
+  res.json(await listServers());
+});
 
-router.post(
-  "/servers",
-  requireFields(req.body, ["serverName"]),
-  createServer(req.body, req.auth.email)
-);
+router.post("/servers", async (req, res) => {
+  requireFields(req.body, ["serverName"]);
+  res.status(201).json(await createServer(req.body, req.auth.email));
+});
 
-router.get(
-  "/servers/:serverID",
-  getServer(req.params.serverID)
-);
+router.get("/servers/:serverID", async (req, res) => {
+  res.json(await getServer(req.params.serverID));
+});
 
-router.patch(
-  "/servers/:serverID",
-  requireServerCreator(req.params.serverID, req.auth.email),
-  updateServer(req.params.serverID, req.body)
-);
+router.patch("/servers/:serverID", async (req, res) => {
+  await requireServerCreator(req.params.serverID, req.auth.email);
+  res.json(await updateServer(req.params.serverID, req.body));
+});
 
-router.delete(
-  "/servers/:serverID",
-  requireServerCreator(req.params.serverID, req.auth.email),
-  deleteServer(req.params.serverID)
-);
+router.delete("/servers/:serverID", async (req, res) => {
+  await requireServerCreator(req.params.serverID, req.auth.email);
+  res.json(await deleteServer(req.params.serverID));
+});
 
-router.get(
-  "/servers/:serverID/members",
-  requireServerMember(req.params.serverID, req.auth.email),
-  listMembers(req.params.serverID)
-);
+router.get("/servers/:serverID/members", async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  res.json(await listMembers(req.params.serverID));
+});
 
-router.post(
-  "/servers/:serverID/members",
-  joinServer(req.params.serverID, req.auth.email, req.body.nickName?.trim() ?? "")
-);
+router.post("/servers/:serverID/members", async (req, res) => {
+  if (req.body.nickName !== undefined && typeof req.body.nickName !== "string") {
+    throw new HttpError(400, "nickName must be a string.");
+  }
+  res.status(201).json(
+    await joinServer(req.params.serverID, req.auth.email, req.body.nickName?.trim() ?? ""),
+  );
+});
 
-router.delete(
-  "/servers/:serverID/members/me",
-  removeMember(req.params.serverID, req.auth.email)
-);
+router.delete("/servers/:serverID/members/me", async (req, res) => {
+  res.json(await removeMember(req.params.serverID, req.auth.email));
+});
 
-router.delete(
-  "/servers/:serverID/members/:email",
-  requireServerCreator(req.params.serverID, req.auth.email),
-  removeMember(req.params.serverID, req.params.email.toLowerCase())
-);
+router.delete("/servers/:serverID/members/:email", async (req, res) => {
+  await requireServerCreator(req.params.serverID, req.auth.email);
+  res.json(await removeMember(req.params.serverID, req.params.email.toLowerCase()));
+});
 
 export default router;

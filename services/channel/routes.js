@@ -1,9 +1,5 @@
 import { Router } from "express";
-import {
-  // asyncRoute,
-  requireAuth,
-  requireFields,
-} from "../common/http.js";
+import { HttpError, requireAuth, requireFields } from "../common/http.js";
 import { requireServerCreator, requireServerMember } from "../common/domain.js";
 import { ServerRelations } from "../mongo/models.js";
 import {
@@ -27,115 +23,120 @@ const router = Router();
 router.serviceName = "Channel";
 router.use(requireAuth);
 
-router.get(
-  "/servers/:serverID/channels",
-  requireServerMember(req.params.serverID, req.auth.email),
-  listChannels(req.params.serverID)
-);
+router.get("/servers/:serverID/channels", async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  res.json(await listChannels(req.params.serverID));
+});
 
-router.post(
-  "/channels",
-  requireFields(req.body, ["serverID", "channelName", "channelType"]),
-  requireServerCreator(req.body.serverID, req.auth.email),
-  createChannel(req.body)
-);
+router.post("/channels", async (req, res) => {
+  requireFields(req.body, ["serverID", "channelName", "channelType"]);
+  await requireServerCreator(req.body.serverID, req.auth.email);
+  res.status(201).json(await createChannel(req.body));
+});
 
-router.get(
-  "/channels/:channelID",
-  getChannel(req.params.channelID),
-  requireServerMember(channel.serverID, req.auth.email)
-);
+router.get("/channels/:channelID", async (req, res) => {
+  const channel = await getChannel(req.params.channelID);
+  await requireServerMember(channel.serverID, req.auth.email);
+  res.json(channel);
+});
 
-router.patch(
-  "/channels/:channelID",
-  getChannel(req.params.channelID),
-  requireServerCreator(channel.serverID, req.auth.email),
-  updateChannel(req.params.channelID, req.body)
-);
+router.patch("/channels/:channelID", async (req, res) => {
+  const channel = await getChannel(req.params.channelID);
+  await requireServerCreator(channel.serverID, req.auth.email);
+  res.json(await updateChannel(req.params.channelID, req.body));
+});
 
-router.delete(
-  "/channels/:channelID",
-  getChannel(req.params.channelID),
-  requireServerCreator(channel.serverID, req.auth.email),
-  deleteChannel(req.params.channelID)
-);
+router.delete("/channels/:channelID", async (req, res) => {
+  const channel = await getChannel(req.params.channelID);
+  await requireServerCreator(channel.serverID, req.auth.email);
+  res.json(await deleteChannel(req.params.channelID));
+});
 
-router.put(
-  "/channels/:channelID/authorized-members/:email",
-  setChannelMemberAccess(
-    req.params.channelID,
-    req.params.email.toLowerCase(),
-    req.auth.email,
-    true,
-  )
-);
+router.put("/channels/:channelID/authorized-members/:email", async (req, res) => {
+  res.json(
+    await setChannelMemberAccess(
+      req.params.channelID,
+      req.params.email.toLowerCase(),
+      req.auth.email,
+      true,
+    ),
+  );
+});
 
-router.delete(
-  "/channels/:channelID/authorized-members/:email",
-  setChannelMemberAccess(
-    req.params.channelID,
-    req.params.email.toLowerCase(),
-    req.auth.email,
-    false,
-  )
-);
+router.delete("/channels/:channelID/authorized-members/:email", async (req, res) => {
+  res.json(
+    await setChannelMemberAccess(
+      req.params.channelID,
+      req.params.email.toLowerCase(),
+      req.auth.email,
+      false,
+    ),
+  );
+});
 
-router.get(
-  "/channels/:channelID/messages",
-  listMessages(req.params.channelID, req.auth.email, req.query)
-);
+router.get("/channels/:channelID/messages", async (req, res) => {
+  res.json(await listMessages(req.params.channelID, req.auth.email, req.query));
+});
 
-router.post(
-  "/channels/:channelID/messages",
-  requireFields(req.body, ["content"]),
-  createChannelMessage(req.params.channelID, req.auth.email, req.body.content)
-);
+router.post("/channels/:channelID/messages", async (req, res) => {
+  requireFields(req.body, ["content"]);
+  res.status(201).json(
+    await createChannelMessage(req.params.channelID, req.auth.email, req.body.content),
+  );
+});
 
-router.patch(
-  "/messages/:messageID",
-  requireFields(req.body, ["content"]),
-  updateMessage(req.params.messageID, req.auth.email, req.body.content)
-);
+router.patch("/messages/:messageID", async (req, res) => {
+  requireFields(req.body, ["content"]);
+  res.json(await updateMessage(req.params.messageID, req.auth.email, req.body.content));
+});
 
-router.delete(
-  "/messages/:messageID",
-  deleteMessage(req.params.messageID, req.auth.email)
-);
+router.delete("/messages/:messageID", async (req, res) => {
+  res.json(await deleteMessage(req.params.messageID, req.auth.email));
+});
 
-router.post(
-  "/conversations",
-  createConversation(req.body.participantEmails, req.auth.email)
-);
+router.post("/conversations", async (req, res) => {
+  if (!Array.isArray(req.body.participantEmails)) {
+    throw new HttpError(400, "participantEmails must be an array.");
+  }
+  res.status(201).json(
+    await createConversation(req.body.participantEmails, req.auth.email),
+  );
+});
 
-router.get(
-  "/conversations",
-  listConversations(req.auth.email)
-);
+router.get("/conversations", async (req, res) => {
+  res.json(await listConversations(req.auth.email));
+});
 
-router.get(
-  "/conversations/:conversationID/messages",
-  listConversationMessages(
-    req.params.conversationID,
-    req.auth.email,
-    req.query,
-  )
-);
+router.get("/conversations/:conversationID/messages", async (req, res) => {
+  res.json(
+    await listConversationMessages(
+      req.params.conversationID,
+      req.auth.email,
+      req.query,
+    ),
+  );
+});
 
-router.post(
-  "/conversations/:conversationID/messages",
-  requireFields(req.body, ["content"]),
-  createDirectMessage(
-    req.params.conversationID,
-    req.auth.email,
-    req.body.content,
-  )
-);
+router.post("/conversations/:conversationID/messages", async (req, res) => {
+  requireFields(req.body, ["content"]);
+  res.status(201).json(
+    await createDirectMessage(
+      req.params.conversationID,
+      req.auth.email,
+      req.body.content,
+    ),
+  );
+});
 
-router.get(
-  "/channels/:channelID/authorized-members",
-  getChannel(req.params.channelID),
-  requireServerCreator(channel.serverID, req.auth.email),
-  ServerRelations.findOne({ serverID: channel.serverID }).lean()
-);
+router.get("/channels/:channelID/authorized-members", async (req, res) => {
+  const channel = await getChannel(req.params.channelID);
+  await requireServerCreator(channel.serverID, req.auth.email);
+  const document = await ServerRelations.findOne({ serverID: channel.serverID }).lean();
+  const embedded = document?.channels.find((entry) => entry.channelID === channel.channelID);
+  if (!embedded) {
+    throw new HttpError(404, "Channel membership data not found.");
+  }
+  res.json(embedded.authorizedMemberEmails);
+});
 
 export default router;
