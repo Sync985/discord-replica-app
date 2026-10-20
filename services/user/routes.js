@@ -1,5 +1,8 @@
 import { Router } from "express";
-import { asyncRoute, HttpError, requireAuth } from "../common/http.js";
+import {
+  // asyncRoute,
+  requireAuth,
+} from "../common/http.js";
 import { deleteUser, getUser, listUsers, updateUser } from "./service.js";
 
 const router = Router();
@@ -8,34 +11,22 @@ router.use(requireAuth);
 
 router.get(
   "/users",
-  asyncRoute(async (req, res) => res.json(await listUsers())),
+  listUsers()
 );
 
 router.get(
   "/users/:email",
-  asyncRoute(async (req, res) => res.json(await getUser(req.params.email.toLowerCase()))),
+  getUser(req.params.email.toLowerCase())
 );
 
 router.patch(
   "/users/:email",
-  asyncRoute(async (req, res) => {
-    const email = req.params.email.toLowerCase();
-    if (email !== req.auth.email) {
-      throw new HttpError(403, "You can only update your own profile.");
-    }
-    res.json(await updateUser(email, req.body));
-  }),
+  updateUser(req.params.email.toLowerCase(), req.body)
 );
 
 router.delete(
   "/users/:email",
-  asyncRoute(async (req, res) => {
-    const email = req.params.email.toLowerCase();
-    if (email !== req.auth.email) {
-      throw new HttpError(403, "You can only delete your own profile.");
-    }
-    res.json(await deleteUser(email));
-  }),
+  deleteUser(req.params.email.toLowerCase())
 );
 
 export default router;

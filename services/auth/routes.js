@@ -25,4 +25,6 @@ router.get(
   "/auth/me",
   requireAuth,
   { email: req.auth.email }
-)
+);
+
+export default router;
