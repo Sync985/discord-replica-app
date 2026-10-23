@@ -2,7 +2,7 @@
 
 ## API services
 
-The API runs as five independent Express services. Set `JWT_SECRET` in `.env` to a random value of at least 32 characters and configure the SQL and MongoDB connection variables before starting them.
+The API runs as five independent Express services. Set `JWT_SECRET` in the repository-root `.env` to a random value of at least 32 characters and configure the SQL and MongoDB connection variables before starting them. Services load that root `.env` file regardless of the current working directory, so you can also run `node index.js` from an individual service directory.
 
 Run all services with `npm start`, or start one with `npm run start:auth`, `npm run start:user`, `npm run start:server`, `npm run start:channel`, or `npm run start:role`. When running outside Docker, apply pending SQL migrations first with `npm run migrate`. `docker compose up --build` waits for both databases, applies migrations, and then starts the APIs.
 
@@ -17,6 +17,8 @@ Run all services with `npm start`, or start one with `npm run start:auth`, `npm 
 All endpoints except `/health`, `/auth/register`, and `/auth/login` require an `Authorization: Bearer <token>` header. Authenticated requests receive a one-hour token from the auth service. Core entities are stored in MySQL; server membership, channel access, role assignments, conversations, and messages use MongoDB.
 
 
+
+Each API exposes `GET /health`. Docker Compose checks this endpoint for every API service; use `docker compose ps` to see each service's health status.
 
 ## Getting started
 

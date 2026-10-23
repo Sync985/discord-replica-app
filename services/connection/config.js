@@ -1,16 +1,8 @@
-import mysql from 'mysql2'
-import "dotenv/config";
+import "../common/env.js";
 import {MongoClient} from 'mongodb'
 import mongoose from 'mongoose';
 
-export const con = mysql.createConnection({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASS,
-  database: process.env.DB_NAME,
-});
-
-const MONGO_URI = process.env.MONGO_URI || `mongodb://root:rootpassword@localhost:27017`;
+const MONGO_URI = process.env.MONGO_URI || `mongodb://root:rootpassword@mongo:27017`;
 
 const client = new MongoClient(MONGO_URI);
 

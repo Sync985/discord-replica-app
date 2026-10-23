@@ -20,4 +20,5 @@ router.get("/auth/me", requireAuth, async (req, res) => {
   res.json({ email: req.auth.email });
 });
 
+
 export default router;

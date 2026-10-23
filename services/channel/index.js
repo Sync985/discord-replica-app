@@ -1,3 +1,4 @@
+import "../common/env.js";
 import { startService } from "../common/start.js";
 import router from "./routes.js";
 

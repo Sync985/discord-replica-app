@@ -1,25 +1,157 @@
-
-
 services:
-  server:
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
     env_file:
       - ".env"
-    build: .
     ports:
       - 3000:3000
-      - 3001:3001
-      - 3002:3002
-      - 3003:3003
+    volumes:
+      - ./services/auth:/app/services/auth
+      - ./services/common:/app/services/common
+      - ./services/connection:/app/services/connection
+      - /app/node_modules
+    environment:
+      - DB_HOST=db_mysql
+      - DB_USER=${DB_USER}
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME}
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      db_mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  role:
+    env_file:
+      - ".env"
+    build:
+      context: .
+      dockerfile: services/role/Dockerfile
+    ports:
       - 3004:3004
     volumes:
       - .:/app
       - /app/node_modules
       - /app/generated
     environment:
+      - HOST=0.0.0.0
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
       - DB_NAME=${DB_NAME}
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      db_mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  channel:
+    env_file:
+      - ".env"
+    build:
+      context: .
+      dockerfile: services/channel/Dockerfile
+    ports:
+      - 3003:3003
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/generated
+    environment:
+      - HOST=0.0.0.0
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME}
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      db_mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  user:
+    env_file:
+      - ".env"
+    build:
+      context: .
+      dockerfile: services/user/Dockerfile
+    ports:
+      - 3001:3001
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/generated
+    environment:
+      - HOST=0.0.0.0
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME}
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      db_mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  server:
+    env_file:
+      - ".env"
+    build:
+      context: .
+      dockerfile: services/server/Dockerfile
+    ports:
+      - 3002:3002
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/generated
+    environment:
+      - HOST=0.0.0.0
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME}
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
     depends_on:
       db_mysql:
         condition: service_healthy
@@ -30,8 +162,12 @@ services:
   migrate:
     env_file:
       - ".env"
-    build: .
-    command: ["npx", "prisma", "migrate", "deploy"]
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    command: [ "npx", "prisma", "migrate", "deploy" ]
+    environment:
+      - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
     depends_on:
       db_mysql:
         condition: service_healthy
@@ -47,9 +183,9 @@ services:
       - db_data:/var/lib/mysql
       - ./db:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent" ]
       interval: 5s
-      timeout: 5s
+      timeout: 15s
       retries: 20
   mongo:
     image: mongo:latest
@@ -62,13 +198,9 @@ services:
       - mongo_data:/data/db
       - ./db:/docker-entrypoint-initdb.d
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1",
-        ]
+      test: [ "CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1" ]
       interval: 5s
-      timeout: 5s
+      timeout: 15s
       retries: 20
 volumes:
   db_data:
