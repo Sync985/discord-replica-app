@@ -2,12 +2,11 @@ import "./env.js";
 import mongoose from "mongoose";
 import { connectMongo } from "../connection/config.js";
 import { assertJwtSecret, createApp } from "./http.js";
-import { prisma } from "./prisma.js";
+// import { prisma } from "./prisma.js";
 
 export async function startService({
   router,
   port,
-  host = process.env.HOST ?? "db_mysql",
   mongo = false,
 }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -15,19 +14,19 @@ export async function startService({
   }
   assertJwtSecret();
   try {
-    await prisma.$connect();
+  //   await prisma.$connect();
     if (mongo) {
       await connectMongo();
     }
   } catch (error) {
     await Promise.allSettled([
-      prisma.$disconnect(),
+      // prisma.$disconnect(),
       mongo ? mongoose.disconnect() : Promise.resolve(),
     ]);
     throw error;
   }
   const app = createApp(router);
-  const server = app.listen(port, host, () => {
+  const server = app.listen(port, "localhost", () => {
     console.log(`${router.serviceName} service listening on port ${port}`);
   });
 
