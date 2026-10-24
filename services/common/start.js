@@ -26,7 +26,7 @@ export async function startService({
     throw error;
   }
   const app = createApp(router);
-  const server = app.listen(port, "localhost", () => {
+  const server = app.listen(port, "0.0.0.0", () => {
     console.log(`${router.serviceName} service listening on port ${port}`);
   });
 

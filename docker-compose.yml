@@ -40,11 +40,11 @@ services:
     ports:
       - 3004:3004
     volumes:
-      - .:/app
+      - ./services/role:/app/services/role
+      - ./services/common:/app/services/common
+      - ./services/connection:/app/services/connection
       - /app/node_modules
-      - /app/generated
     environment:
-      - HOST=0.0.0.0
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
@@ -72,11 +72,11 @@ services:
     ports:
       - 3003:3003
     volumes:
-      - .:/app
+      - ./services/channel:/app/services/channel
+      - ./services/common:/app/services/common
+      - ./services/connection:/app/services/connection
       - /app/node_modules
-      - /app/generated
     environment:
-      - HOST=0.0.0.0
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
@@ -104,11 +104,11 @@ services:
     ports:
       - 3001:3001
     volumes:
-      - .:/app
+      - ./services/user:/app/services/user
+      - ./services/common:/app/services/common
+      - ./services/connection:/app/services/connection
       - /app/node_modules
-      - /app/generated
     environment:
-      - HOST=0.0.0.0
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
@@ -136,11 +136,11 @@ services:
     ports:
       - 3002:3002
     volumes:
-      - .:/app
+      - ./services/server:/app/services/server
+      - ./services/common:/app/services/common
+      - ./services/connection:/app/services/connection
       - /app/node_modules
-      - /app/generated
     environment:
-      - HOST=0.0.0.0
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
@@ -171,27 +171,6 @@ services:
     depends_on:
       db_mysql:
         condition: service_healthy
-  backend:
-    env_file:
-      - ".env"
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports:
-      - 3000:3000
-    depends_on:
-      db_mysql:
-        condition: service_healthy
-      mongo:
-        condition: service_healthy
-    volumes:
-      - .:/app
-      - /app/node_modules
-    environment:
-      - DB_HOST=${DB_HOST}
-      - DB_USER=${DB_USER}
-      - DB_PASS=${DB_PASS}
-      - DB_NAME=${DB_NAME}
   db_mysql:
     image: mysql:8.0
     restart: always

@@ -9,7 +9,10 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 RUN DATABASE_URL="mysql://root:rootpassword@db_mysql:3306/messageplatform" npx prisma generate
 
+COPY services/common ./services/common
 COPY services/connection ./services/connection
-COPY services ./services
+COPY services/role ./services/role
+
+EXPOSE 3000
 
 CMD ["node", "services/role/index.js"]
