@@ -4,18 +4,20 @@ import { fileURLToPath } from "node:url";
 import { Kafka, Partitioners } from "kafkajs";
 import "../common/env.js";
 
-const brokers = (process.env.KAFKA_BROKERS ?? "")
-  .split(",")
-  .map((broker) => broker.trim())
-  .filter(Boolean);
+export const normalizeBrokers = (brokers)=>{ //*(process.env.KAFKA_BROKERS ?? "")
+  brokers = brokers.split(",").map((broker) => broker.trim()).filter(Boolean);
 
-if (brokers.length === 0) {
-  throw new Error("KAFKA_BROKERS must include at least one broker.");
+  if (brokers.length === 0) {
+    throw new Error("KAFKA_BROKERS must include at least one broker.");
+  }
+  return brokers
 }
+
+const brokers = normalizeBrokers((process.env.KAFKA_BROKERS ?? ""))
+
 
 export const sampleTopic = "sample-events";
 export const kafka = new Kafka({ clientId: "sample-kafka-service", brokers });
-export const admin = kafka.admin();
 export const producer = kafka.producer({
   createPartitioner: Partitioners.DefaultPartitioner,
 });
