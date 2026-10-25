@@ -21,23 +21,24 @@ export async function getServer(serverID) {
   return server;
 }
 
-export async function createServer(input, creatorEmail) {
-  for (const field of ["avatarURL", "nickName"]) {
-    if (input[field] !== undefined && typeof input[field] !== "string") {
-      throw new HttpError(400, `${field} must be a string.`);
-    }
-  }
-  const account = await prisma.userAccount.findUnique({ where: { email: creatorEmail } });
+export async function createServer(input, auth) {
+  // for (const field of ["avatarURL", "nickName"]) {
+  //   if (input[field] !== undefined && typeof input[field] !== "string") {
+  //     throw new HttpError(400, `${field} must be a string.`);
+  //   }
+  // }
+  const account = await prisma.userAccount.findUnique({ where: { email: auth.email } });
   if (!account) {
     throw new HttpError(404, "Register a user account before creating a server.");
   }
+  const creatorNickName = account.discordName.trim() || account.email;
   const server = await prisma.server.create({
     data: { serverName: input.serverName.trim(), avatarURL: input.avatarURL ?? "" },
   });
   try {
     await ServerRelations.create({
       serverID: server.serverID,
-      members: [{ email: creatorEmail, nickName: input.nickName ?? "", isCreator: true }],
+      members: [{ email: auth.email, nickName: creatorNickName, isCreator: true }],
     });
   } catch (error) {
     await prisma.server.delete({ where: { serverID: server.serverID } });

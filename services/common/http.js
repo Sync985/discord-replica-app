@@ -32,10 +32,11 @@ function encode(value) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-export function createToken(email) {
+export function createToken(account) {
   const payload = {
     // id: id,
-    email: email
+    email: account.email,
+    discordName: account.discordName
   }
   const JWT_EXPIRES = 2
   return jwt.sign(payload, jwtSecret(), {expiresIn: `${JWT_EXPIRES}h`})

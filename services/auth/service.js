@@ -46,7 +46,8 @@ export async function register(input) {
     userDescription: input.userDescription ?? "",
     password: await hashPassword(input.password),
     avatarURL: input.avatarURL ?? "",
-    discordName: input.discordName ?? "",
+    // discordName: input.discordName ?? "",
+    discordName: input.fullname.trim(),
     idTag: input.idTag ?? "",
     aliases: input.aliases ?? "",
   };
@@ -63,7 +64,7 @@ export async function register(input) {
     return createdUser;
   });
 
-  return { user, token: createToken(email) };
+  return { user, token: createToken(email, input.fullName.trim()) };
 }
 
 export async function login(input) {
@@ -72,5 +73,6 @@ export async function login(input) {
   if (!account || !(await verifyPassword(input.password, account.password))) {
     throw new HttpError(401, "Email or password is incorrect.");
   }
-  return { user: publicAccount(account), token: createToken(email) };
+  // console.log(publicAccount(account))
+  return { user: publicAccount(account), token: createToken(account) };
 }
