@@ -24,7 +24,9 @@ export default function MessagePane({ target }) {
       const msgs = target.type === 'channel'
         ? await channelApi.listMessages(target.id)
         : await channelApi.listDMMessages(target.id)
-      setMessages(msgs ?? [])
+      // console.log(msgs)
+      const items = Array.isArray(msgs) ? msgs : msgs?.items
+      setMessages(Array.isArray(items) ? [...items].reverse() : [])
     } catch {/* ignore during polling */}
   }
 
@@ -56,7 +58,7 @@ export default function MessagePane({ target }) {
       } else {
         msg = await channelApi.sendDMMessage(target.id, content)
       }
-      setMessages(prev => [...prev, msg])
+      setMessages(prev => prev.length > 0 ? [...prev, msg]: [msg])
     } catch (err) {
       alert(err.message)
     }

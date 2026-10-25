@@ -65,14 +65,14 @@ export const channelApi = {
   create:         (data)                  => request('channel', 'POST',   '/channels', data),
   update:         (channelID, data)       => request('channel', 'PATCH',  `/channels/${channelID}`, data),
   delete:         (channelID)             => request('channel', 'DELETE', `/channels/${channelID}`),
-  listMessages:   (channelID, query)      => request('channel', 'GET',    `/channels/${channelID}/messages${toQuery(query)}`),
+  listMessages:   (channelID)      => request('channel', 'GET',    `/channels/${channelID}/messages`), //! query
   sendMessage:    (channelID, content)    => request('channel', 'POST',   `/channels/${channelID}/messages`, { content }),
   editMessage:    (messageID, content)    => request('channel', 'PATCH',  `/messages/${messageID}`, { content }),
   deleteMessage:  (messageID)             => request('channel', 'DELETE', `/messages/${messageID}`),
   // DMs
   listConversations: ()                           => request('channel', 'GET',  '/conversations'),
   createConversation: (participantEmails)         => request('channel', 'POST', '/conversations', { participantEmails }),
-  listDMMessages: (convID, query)                 => request('channel', 'GET',  `/conversations/${convID}/messages${toQuery(query)}`),
+  listDMMessages: (convID)                 => request('channel', 'GET',  `/conversations/${convID}/messages`), //!query
   sendDMMessage:  (convID, content)               => request('channel', 'POST', `/conversations/${convID}/messages`, { content }),
   // Channel access
   grantAccess: (channelID, email)  => request('channel', 'PUT',    `/channels/${channelID}/authorized-members/${encodeURIComponent(email)}`),
@@ -91,8 +91,11 @@ export const roleApi = {
   unassignRole:   (serverID, email, roleID) => request('role', 'DELETE', `/servers/${serverID}/members/${encodeURIComponent(email)}/roles/${roleID}`),
 }
 
-function toQuery(obj) {
-  if (!obj) return ''
-  const params = new URLSearchParams(obj).toString()
-  return params ? `?${params}` : ''
-}
+// function toQuery(obj) {
+//   if (!obj) return ''
+//   const query = Object.fromEntries(
+//     Object.entries(obj).filter(([, value]) => value !== null && value !== undefined),
+//   )
+//   const params = new URLSearchParams(query).toString()
+//   return params ? `?${params}` : ''
+// }

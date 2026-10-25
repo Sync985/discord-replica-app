@@ -4,7 +4,7 @@ import { deleteUser, getUser, listUsers, updateUser } from "./service.js";
 
 const router = Router();
 router.serviceName = "User";
-router.use(requireAuth);
+// router.use(requireAuth);
 
 router.get("/users", async (req, res) => {
   res.json(await listUsers());

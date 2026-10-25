@@ -43,6 +43,7 @@ services:
       - ./services/role:/app/services/role
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection
+      - ./services/mongo:/app/services/mongo
       - /app/node_modules
     environment:
       - DB_HOST=${DB_HOST}
@@ -75,6 +76,7 @@ services:
       - ./services/channel:/app/services/channel
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection
+      - ./services/mongo:/app/services/mongo
       - /app/node_modules
     environment:
       - DB_HOST=${DB_HOST}
@@ -107,6 +109,7 @@ services:
       - ./services/user:/app/services/user
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection
+      - ./services/mongo:/app/services/mongo
       - /app/node_modules
     environment:
       - DB_HOST=${DB_HOST}
@@ -139,6 +142,7 @@ services:
       - ./services/server:/app/services/server
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection
+      - ./services/mongo:/app/services/mongo
       - /app/node_modules
     environment:
       - DB_HOST=${DB_HOST}

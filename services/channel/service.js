@@ -7,12 +7,14 @@ import {
   ServerRelations,
 } from "../mongo/models.js";
 
+const [LIMIT, OFFSET] = [50, 0]
+
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 
-function pagination(query) {
-  const limit = Number(query.limit ?? DEFAULT_PAGE_SIZE);
-  const offset = Number(query.offset ?? 0);
+function pagination() {
+  const limit = Number(LIMIT ?? DEFAULT_PAGE_SIZE);
+  const offset = Number(OFFSET ?? 0);
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
     throw new HttpError(400, `limit must be an integer between 1 and ${MAX_PAGE_SIZE}.`);
   }
@@ -260,14 +262,15 @@ async function requireConversationMember(conversationID, email) {
   return conversation;
 }
 
-export async function listConversationMessages(conversationID, email, query) {
+export async function listConversationMessages(conversationID, email) {
   await requireConversationMember(conversationID, email);
-  const { limit, offset } = pagination(query);
+  const { limit, offset } = pagination();
   const filter = { conversationID };
   const [items, total] = await Promise.all([
     Message.find(filter).sort({ sentAt: -1 }).skip(offset).limit(limit).lean(),
     Message.countDocuments(filter),
   ]);
+  console.log(items)
   return { items, total, limit, offset };
 }
 

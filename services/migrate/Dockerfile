@@ -8,4 +8,4 @@ RUN npm ci
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 
-CMD ["npx", "prisma", "migrate", "deploy"]
+CMD npx prisma generate

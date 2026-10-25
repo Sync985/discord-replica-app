@@ -14,7 +14,7 @@ import {
 
 const router = Router();
 router.serviceName = "Server";
-router.use(requireAuth);
+// router.use(requireAuth);
 
 router.get("/servers", async (req, res) => {
   res.json(await listServers());

@@ -7,12 +7,18 @@ RUN npm ci
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-RUN DATABASE_URL="mysql://root:rootpassword@db_mysql:3306/messageplatform" npx prisma generate
+
+# RUN npx prisma migrate deploy
+
 
 COPY services/common ./services/common
 COPY services/connection ./services/connection
 COPY services/role ./services/role
+COPY services/mongo ./services/mongo
 
-EXPOSE 3000
 
-CMD ["node", "services/role/index.js"]
+EXPOSE 3004
+
+CMD npm run migrate && node services/role/index.js
+
+RUN DATABASE_URL="mysql://root:rootpassword@db_mysql:3306/messageplatform" npx prisma generate

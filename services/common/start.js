@@ -12,7 +12,7 @@ export async function startService({
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`Invalid service port: ${port}`);
   }
-  assertJwtSecret();
+  // assertJwtSecret();
   try {
   //   await prisma.$connect();
     if (mongo) {

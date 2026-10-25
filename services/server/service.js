@@ -1,6 +1,7 @@
 import { prisma } from "../common/prisma.js";
 import { HttpError } from "../common/http.js";
 import { ServerRelations } from "../mongo/models.js";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 export async function listServers() {
   return prisma.server.findMany({

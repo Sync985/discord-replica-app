@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import express from "express";
 import cors from "cors";
+import jwt from 'jsonwebtoken';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -9,11 +10,11 @@ export class HttpError extends Error {
   }
 }
 
-export function asyncRoute(handler) {
-  return (req, res, next) => {
-    Promise.resolve(handler(req, res, next)).catch(next);
-  };
-}
+// export function asyncRoute(handler) {
+//   return (req, res, next) => {
+//     Promise.resolve(handler(req, res, next)).catch(next);
+//   };
+// }
 
 function jwtSecret() {
   const secret = process.env.JWT_SECRET;
@@ -32,45 +33,22 @@ function encode(value) {
 }
 
 export function createToken(email) {
-  const now = Math.floor(Date.now() / 1000);
-  const payload = encode({ sub: email, iat: now, exp: now + 3600 });
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${payload}`;
-  const signature = crypto.createHmac("sha256", jwtSecret()).update(unsigned).digest("base64url");
-  return `${unsigned}.${signature}`;
+  const payload = {
+    // id: id,
+    email: email
+  }
+  const JWT_EXPIRES = 2
+  return jwt.sign(payload, jwtSecret(), {expiresIn: `${JWT_EXPIRES}h`})
 }
 
 function verifyToken(token) {
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    throw new HttpError(401, "Invalid bearer token.");
-  }
-
-  const [header, payload, signature] = parts;
-  const unsigned = `${header}.${payload}`;
-  const expected = crypto.createHmac("sha256", jwtSecret()).update(unsigned).digest();
-  let supplied;
   try {
-    supplied = Buffer.from(signature, "base64url");
-  } catch {
-    throw new HttpError(401, "Invalid bearer token.");
+    const decoded = jwt.verify(token, jwtSecret())
+    // console.log(decoded)
+    return decoded
+  } catch (error) {
+    console.log(error)
   }
-
-  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
-    throw new HttpError(401, "Invalid bearer token.");
-  }
-
-  let claims;
-  try {
-    claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    throw new HttpError(401, "Invalid bearer token.");
-  }
-
-  if (!claims.sub || !Number.isInteger(claims.exp) || claims.exp <= Date.now() / 1000) {
-    throw new HttpError(401, "Bearer token has expired or is invalid.");
-  }
-
-  return { email: claims.sub };
 }
 
 export function requireAuth(req, res, next) {
@@ -82,9 +60,9 @@ export function requireAuth(req, res, next) {
 
   try {
     req.auth = verifyToken(match[1]);
-    return next();
+    next();
   } catch (error) {
-    return next(error);
+    next(error);
   }
 }
 
@@ -94,34 +72,34 @@ export function createApp(router) {
   app.use(express.json());
   app.get("/health", (req, res) => res.json({ status: "ok" }));
   app.use(router);
-  // app.use((req, res, next) => next(new HttpError(404, "Endpoint not found.")));
-  // app.use((error, req, res, next) => {
-  //   if (res.headersSent) {
-  //     return next(error);
-  //   }
+  app.use((req, res, next) => next(new HttpError(404, "Endpoint not found.")));
+  app.use((error, req, res, next) => {
+    if (res.headersSent) {
+      return next(error);
+    }
 
-  //   if (error instanceof HttpError) {
-  //     return res.status(error.status).json({ error: error.message });
-  //   }
-  //   if (error?.code === "P2002") {
-  //     return res.status(409).json({ error: "A record with these unique fields already exists." });
-  //   }
-  //   if (error?.code === "P2025") {
-  //     return res.status(404).json({ error: "Record not found." });
-  //   }
-  //   if (error?.name === "ValidationError" || error?.name === "CastError") {
-  //     return res.status(400).json({ error: error.message });
-  //   }
-  //   if (error?.type === "entity.parse.failed") {
-  //     return res.status(400).json({ error: "Request body must contain valid JSON." });
-  //   }
-  //   if (error?.type === "entity.too.large") {
-  //     return res.status(413).json({ error: "Request body exceeds the 1 MB limit." });
-  //   }
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    if (error?.code === "P2002") {
+      return res.status(409).json({ error: "A record with these unique fields already exists." });
+    }
+    if (error?.code === "P2025") {
+      return res.status(404).json({ error: "Record not found." });
+    }
+    if (error?.name === "ValidationError" || error?.name === "CastError") {
+      return res.status(400).json({ error: error.message });
+    }
+    if (error?.type === "entity.parse.failed") {
+      return res.status(400).json({ error: "Request body must contain valid JSON." });
+    }
+    if (error?.type === "entity.too.large") {
+      return res.status(413).json({ error: "Request body exceeds the 1 MB limit." });
+    }
 
-  //   console.error(`${req.method} ${req.originalUrl} failed:`, error);
-  //   return res.status(500).json({ error: "An unexpected server error occurred." });
-  // });
+    console.error(`${req.method} ${req.originalUrl} failed:`, error);
+    return res.status(500).json({ error: "An unexpected server error occurred." });
+  });
   return app;
 }
 
