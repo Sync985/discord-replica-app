@@ -57,3 +57,14 @@ export const serverTopics = [
         topic: "delete-server"
     },
 ]
+export const roleTopics = [
+    {
+        topic: "add-role"
+    },
+    {
+        topic: "edit-role"
+    },
+    {
+        topic: "delete-role"
+    }
+]

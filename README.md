@@ -22,7 +22,7 @@ Each API exposes `GET /health`. Docker Compose checks this endpoint for every AP
 
 ## Kafka sample service
 
-`docker compose up kafka-image kafka-ui` starts a single-node Kafka broker on `localhost:9092` and Kafka UI on `http://localhost:8080`. Set the required `KAFKA_BROKERS=localhost:9092` in the root `.env` (also listed in `.env.example`). The `services/kafka` module provides standalone admin, producer, and consumer components for the unrelated `sample-events` topic. Run it with `npm run start:kafka`; use a comma-separated broker list when connecting somewhere other than `localhost:9092`. Use the exported `publishSampleEvent()` function to publish a generic sample event.
+`docker compose up kafka-image kafka-ui` starts a single-node Kafka broker on `localhost:9092` and Kafka UI on `http://localhost:8080`. Set the required `KAFKA_BROKERS=localhost:9092` in the root `.env` (also listed in `.env.example`). The `kafka-admin` Compose service waits for the broker, creates the application topics, disconnects, and exits; run it as a one-off task with `docker compose run --build --rm kafka-admin`. The `services/kafka` module also provides standalone producer and consumer components for the unrelated `sample-events` topic. Run that sample with `npm run start:kafka`; use a comma-separated broker list when connecting somewhere other than `localhost:9092`. Use the exported `publishSampleEvent()` function to publish a generic sample event.
 
 ## Getting started
 

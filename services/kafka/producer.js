@@ -2,12 +2,12 @@ import { Kafka } from "kafkajs";
 import "../common/env.js";
 
 
-// const brokers = normalizeBrokers((process.env.KAFKA_BROKERS ?? ""))
 
 export default class KafkaProducer {
-    constructor(service, brokers) {
+    constructor(service, brokers, existed) {
         this.service = service;
         this.brokers = brokers;
+        this.existed = !existed ? false : true;
     }
 
     intializeKafkaProducer = async () => {
@@ -19,11 +19,22 @@ export default class KafkaProducer {
 
         } catch (error) {
             console.log(error)
+            return undefined
         }
         return producer
     }
+    setExisted = (existed) => {
+        this.existed = existed
+    }
 
-    sendMessageProducer = async (messages, topic, producer) => {
+    getExisted = () => {
+        return this.existed;
+    }
+
+    
+}
+
+export const sendMessageProducer = async (messages, topic, producer) => {
         try {
             await producer.send({
                 topic: topic,
@@ -34,4 +45,3 @@ export default class KafkaProducer {
             console.log(error)
         }
     }
-}

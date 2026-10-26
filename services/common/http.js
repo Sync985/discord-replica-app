@@ -67,11 +67,15 @@ export function requireAuth(req, res, next) {
   }
 }
 
-export function createApp(router) {
+export function createApp(router, producer, consumer) {
+  // let producer = (producer instanceof KafkaProducer) && producer
+  // let consumer = (consumer instanceof KafkaConsumer) && consumer
   const app = express();
   app.use(cors());
   app.use(express.json());
   app.get("/health", (req, res) => res.json({ status: "ok" }));
+
+  app.locals.kafka = { producer, consumer }; // Set before registering routes
   app.use(router);
   app.use((req, res, next) => next(new HttpError(404, "Endpoint not found.")));
   app.use((error, req, res, next) => {

@@ -2,17 +2,25 @@ import { Kafka } from "kafkajs";
 import "../common/env.js";
 
 
-const brokers = normalizeBrokers((process.env.KAFKA_BROKERS ?? ""))
+
 
 
 export default class KafkaConsumer {
-    constructor(service, brokers) {
+    constructor(service, brokers, existed) {
         this.service = service;
         this.brokers = brokers;
+        this.existed = !existed ? false : true;
     }
-    intializeKafkaConsumer = async (service, brokers, topics) => {
-        const kafka = new Kafka({ clientId: service, brokers: brokers });
-        const consumer = kafka.consumer({ groupId: service })
+    setExisted = (existed) => {
+        this.existed = existed
+    }
+
+    getExisted = () => {
+        return this.existed;
+    }
+    intializeKafkaConsumer = async (topics) => {
+        const kafka = new Kafka({ clientId: this.service, brokers: this.brokers });
+        const consumer = kafka.consumer({ groupId: this.service })
         try {
             await consumer.connect()
             await Promise.all(topics.map(topic => {
@@ -30,6 +38,7 @@ export default class KafkaConsumer {
             ))
         } catch (error) {
             console.log(error)
+            return undefined
         }
         return consumer
     }

@@ -10,7 +10,7 @@ COPY prisma.config.ts ./
 
 # RUN npx prisma migrate deploy
 
-
+COPY services/kafka .services/kafka
 COPY services/connection ./services/connection
 COPY services/user ./services/user
 COPY services/mongo ./services/mongo

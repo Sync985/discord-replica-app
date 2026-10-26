@@ -8,6 +8,7 @@ RUN npm ci
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 
+COPY services/kafka .services/kafka
 COPY services/common ./services/common
 COPY services/connection ./services/connection
 COPY services/auth ./services/auth

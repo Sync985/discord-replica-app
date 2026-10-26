@@ -18,6 +18,8 @@ import {
   updateChannel,
   updateMessage,
 } from "./service.js";
+import { sendMessageProducer } from "../kafka/producer.js";
+import { messageTopics } from "../kafka/topics.js";
 
 const router = Router();
 router.serviceName = "Channel";
@@ -119,6 +121,12 @@ router.get("/conversations/:conversationID/messages", requireAuth, async (req, r
 
 router.post("/conversations/:conversationID/messages", requireAuth, async (req, res) => {
   // requireFields(req.body, ["content"]);
+  const { producer } = req.app.locals.kafka;
+  await sendMessageProducer({
+    conversationID: req.params.conversationID,
+    email: req.auth.email,
+    body: req.body.content
+  }, messageTopics[0].topic, producer)
   res.status(201).json(
     await createDirectMessage(
       req.params.conversationID,
