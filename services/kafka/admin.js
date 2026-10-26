@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Kafka, Partitioners } from "kafkajs";
 import "../common/env.js";
 import { normalizeBrokers } from "./index.js";
+import { notificationTopics, serverTopics, channelTopics, messageTopics } from "topics.js"
 
 
 const brokers = normalizeBrokers((process.env.KAFKA_BROKERS ?? ""))
@@ -16,36 +17,10 @@ const run = async () => {
     await admin.connect()
     await admin.createTopics({
         topics: [
-        {
-            topic: "message-successful"
-        }, 
-        {
-            topic: "message-edit-successful"
-        },
-        {
-            topic: "message-delete-successful"
-        }, 
-        {
-            topic: "notification-status"
-        },
-        {
-            topic: "notification-message-server"
-        }, 
-        {
-            topic: "notification-message-inbox"
-        },
-        {
-            topic: "notification-message-typing"
-        }, 
-        {
-            topic: "notification-service"
-        },
-        {
-            topic: "message-service"
-        }, 
-        {
-            topic: "notification-service"
-        }]
+            ...notificationTopics, 
+            ...serverTopics, 
+            ...channelTopics, 
+            ...messageTopics]
     })
 }
 
