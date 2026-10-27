@@ -18,8 +18,6 @@ import {
   updateChannel,
   updateMessage,
 } from "./service.js";
-import { sendMessageProducer } from "../kafka/producer.js";
-import { messageTopics } from "../kafka/topics.js";
 
 const router = Router();
 router.serviceName = "Channel";
@@ -105,6 +103,17 @@ router.post("/conversations", async (req, res) => {
   );
 });
 
+/*
+ * Direct-message flow:
+ *
+ * GET messages: HTTP GET -> MongoDB -> response
+ * POST message: HTTP POST -> MongoDB transaction [message + outbox event] -> response
+ *                                             |
+ *                                  background outbox publisher -> Kafka -> consumers
+ *
+ * MongoDB remains authoritative for reads. The outbox retries Kafka delivery independently
+ * from the HTTP request, so Kafka outages do not lose persisted messages or their events.
+ */
 router.get("/conversations", requireAuth, async (req, res) => {
   res.json(await listConversations(req.auth.email));
 });
@@ -120,19 +129,9 @@ router.get("/conversations/:conversationID/messages", requireAuth, async (req, r
 });
 
 router.post("/conversations/:conversationID/messages", requireAuth, async (req, res) => {
-  // requireFields(req.body, ["content"]);
-  const { producer } = req.app.locals.kafka;
-  await sendMessageProducer({
-    conversationID: req.params.conversationID,
-    email: req.auth.email,
-    body: req.body.content
-  }, messageTopics[0].topic, producer)
+  requireFields(req.body, ["content"]);
   res.status(201).json(
-    await createDirectMessage(
-      req.params.conversationID,
-      req.auth.email,
-      req.body.content,
-    ),
+    await createDirectMessage(req.params.conversationID, req.auth.email, req.body.content),
   );
 });
 

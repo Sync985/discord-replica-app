@@ -13,5 +13,7 @@ export async function connectMongo() {
     return mongoose.connection;
   }
 
-  return mongoose.connect(MONGO_URI);
+  return mongoose.connect(MONGO_URI, {
+    replicaSet: process.env.MONGO_REPLICA_SET || undefined,
+  });
 }

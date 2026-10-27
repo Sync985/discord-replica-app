@@ -84,6 +84,8 @@ services:
       - DB_PASS=${DB_PASS}
       - DB_NAME=${DB_NAME}
       - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+      - MONGO_REPLICA_SET=rs0
+      - KAFKA_BROKERS=kafka-image:9093
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -95,6 +97,10 @@ services:
         condition: service_healthy
       mongo:
         condition: service_healthy
+      mongo-rs-init:
+        condition: service_completed_successfully
+      kafka-admin:
+        condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
   user:
@@ -193,6 +199,13 @@ services:
       retries: 20
   mongo:
     image: mongo:latest
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        openssl rand -base64 756 > /tmp/mongo-keyfile
+        chown mongodb:mongodb /tmp/mongo-keyfile
+        chmod 400 /tmp/mongo-keyfile
+        exec /usr/local/bin/docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/mongo-keyfile
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${DB_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${DB_PASS}
@@ -206,6 +219,24 @@ services:
       interval: 5s
       timeout: 15s
       retries: 20
+  mongo-rs-init:
+    image: mongo:latest
+    depends_on:
+      mongo:
+        condition: service_healthy
+    command:
+      - mongosh
+      - --host
+      - mongo:27017
+      - --username
+      - ${DB_USER}
+      - --password
+      - ${DB_PASS}
+      - --authenticationDatabase
+      - admin
+      - --eval
+      - "try { rs.status(); } catch (error) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}); } while (rs.status().myState !== 1) { sleep(1000); }"
+    restart: "no"
   kafka-image:
     image: apache/kafka:3.9.1
     environment:

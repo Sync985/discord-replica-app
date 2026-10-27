@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
-import { DirectMessageConversation, Message, ServerRelations } from "../services/mongo/models.js";
+import {
+  DirectMessageConversation,
+  Message,
+  OutboxEvent,
+  ServerRelations,
+} from "../services/mongo/models.js";
 import authRouter from "../services/auth/routes.js";
 import userRouter from "../services/user/routes.js";
 import serverRouter from "../services/server/routes.js";
 import channelRouter from "../services/channel/routes.js";
 import roleRouter from "../services/role/routes.js";
 import { createApp, createToken } from "../services/common/http.js";
+import { sendMessageProducer } from "../services/kafka/producer.js";
 
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = crypto.randomBytes(48).toString("base64url");
@@ -33,6 +39,27 @@ test("all service routers and the generated Prisma client import", async () => {
     import("../services/role/routes.js"),
     import("../services/common/prisma.js"),
   ]);
+});
+
+test("Kafka outbox events are serialized with a stable Kafka key", async () => {
+  const event = { eventID: "message-1", eventType: "message.sent" };
+  let publishedRecord;
+  const producer = {
+    send: async (record) => {
+      publishedRecord = record;
+      return [];
+    },
+  };
+
+  await sendMessageProducer(event, "message-sent", producer, "conversation-1");
+
+  assert.deepEqual(publishedRecord, {
+    topic: "message-sent",
+    messages: [
+      { key: "conversation-1", value: JSON.stringify(event) },
+    ],
+  });
+  assert.equal(OutboxEvent.schema.path("status").defaultValue, "pending");
 });
 
 test("auth API responds to health, rejects missing tokens, and accepts signed tokens", async (t) => {

@@ -18,11 +18,41 @@ All endpoints except `/health`, `/auth/register`, and `/auth/login` require an `
 
 
 
-Each API exposes `GET /health`. Docker Compose checks this endpoint for every API service; use `docker compose ps` to see each service's health status.
+Each API exposes `GET /health`. Docker Compose checks this endpoint for every API service; use `docker compose ps` to see each service's health status. MongoDB runs as a single-node replica set in Compose because direct-message writes use MongoDB transactions.
 
-## Kafka sample service
+## Kafka and direct-message outbox
 
-`docker compose up kafka-image kafka-ui` starts a single-node Kafka broker on `localhost:9092` and Kafka UI on `http://localhost:8080`. Set the required `KAFKA_BROKERS=localhost:9092` in the root `.env` (also listed in `.env.example`). The `kafka-admin` Compose service waits for the broker, creates the application topics, disconnects, and exits; run it as a one-off task with `docker compose run --build --rm kafka-admin`. The `services/kafka` module also provides standalone producer and consumer components for the unrelated `sample-events` topic. Run that sample with `npm run start:kafka`; use a comma-separated broker list when connecting somewhere other than `localhost:9092`. Use the exported `publishSampleEvent()` function to publish a generic sample event.
+The Channel API stores a direct message and its `message-sent` outbox event in the same MongoDB transaction. An outbox publisher sends committed events to Kafka asynchronously and retries failures with backoff; message GET requests continue to read from MongoDB. Publication is at-least-once, so consumers should use the event ID for deduplication. Docker Compose initializes a single-node MongoDB replica set and creates Kafka topics before starting the Channel API. When running the API outside Compose, configure `MONGO_URI` and `MONGO_REPLICA_SET` for a replica set whose advertised address is reachable by the API. The single-node MongoDB and Kafka configurations are for local development, not high availability.
+
+### Direct-message event flow
+
+```text
+Client             Channel API             MongoDB                  Outbox publisher       Kafka
+  |                     |                      |                            |                 |
+  | POST direct message |                      |                            |                 |
+  |-------------------->|                      |                            |                 |
+  |                     | begin transaction    |                            |                 |
+  |                     |--------------------->|                            |                 |
+  |                     | save message         |                            |                 |
+  |                     | save pending event   |                            |                 |
+  |                     | update conversation  |                            |                 |
+  |                     | commit transaction   |                            |                 |
+  |                     |<-------------------->|                            |                 |
+  | 201 + saved message |                      |                            |                 |
+  |<--------------------|                      |                            |                 |
+  |                     |                      | publisher claims event     |                 |
+  |                     |                      |<---------------------------|                 |
+  |                     |                      |                            | publish event   |
+  |                     |                      |                            |---------------->|
+  |                     |                      | mark event delivered       |                 |
+  |                     |                      |<---------------------------|                 |
+```
+
+The MongoDB transaction contains only MongoDB operations; it cannot commit or roll back Kafka. If the transaction aborts, the message, outbox event, and conversation update are all rolled back, so there is no event for the publisher to send. Once MongoDB commits, the API can return without waiting for Kafka. If Kafka is unavailable, the outbox event remains pending and is retried with backoff. If Kafka accepts an event but the publisher crashes before marking it delivered, a retry may publish it again. This is at-least-once delivery, so downstream consumers should deduplicate using `eventID`.
+
+Message GET endpoints continue reading from MongoDB, the source of truth for message data. The client never connects directly to Kafka: the Channel API records the message and event, and its background outbox publisher handles Kafka delivery. A business consumer that acts on `message-sent` events (for example, to deliver notifications) must be implemented and deployed separately; a successful publish does not itself notify users.
+
+`docker compose up --build` starts the APIs, Kafka, and Kafka UI. Kafka UI is available at `http://localhost:8080`. The `services/kafka` module also provides standalone producer and consumer components for the unrelated `sample-events` demo; run it with `npm run start:kafka` and configure `KAFKA_BROKERS` for the broker address reachable from the host.
 
 ## Getting started
 

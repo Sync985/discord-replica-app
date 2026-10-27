@@ -1,11 +1,14 @@
 import { prisma } from "../common/prisma.js";
 import { HttpError } from "../common/http.js";
+import mongoose from "mongoose";
 import { requireServerMember } from "../common/domain.js";
 import {
   DirectMessageConversation,
   Message,
+  OutboxEvent,
   ServerRelations,
 } from "../mongo/models.js";
+import { messageSentTopic } from "../kafka/topics.js";
 
 const [LIMIT, OFFSET] = [50, 0]
 
@@ -251,8 +254,12 @@ export async function listConversations(email) {
     .lean();
 }
 
-async function requireConversationMember(conversationID, email) {
-  const conversation = await DirectMessageConversation.findById(conversationID);
+async function requireConversationMember(conversationID, email, session) {
+  const query = DirectMessageConversation.findById(conversationID);
+  if (session) {
+    query.session(session);
+  }
+  const conversation = await query;
   if (!conversation) {
     throw new HttpError(404, "Conversation not found.");
   }
@@ -275,9 +282,47 @@ export async function listConversationMessages(conversationID, email) {
 }
 
 export async function createDirectMessage(conversationID, email, content) {
-  const conversation = await requireConversationMember(conversationID, email);
-  const message = await Message.create({ conversationID, authorEmail: email, content: content.trim() });
-  conversation.updatedAt = new Date();
-  await conversation.save();
-  return message;
+  const session = await mongoose.startSession();
+  let message;
+  try {
+    await session.withTransaction(async () => {
+      const conversation = await requireConversationMember(conversationID, email, session);
+      const [createdMessage] = await Message.create(
+        [{ conversationID, authorEmail: email, content: content.trim() }],
+        { session },
+      );
+      const eventID = createdMessage._id.toString();
+      const event = {
+        eventID,
+        eventType: "message.sent",
+        occurredAt: createdMessage.sentAt.toISOString(),
+        message: {
+          id: eventID,
+          conversationID: conversationID.toString(),
+          authorEmail: email,
+          content: createdMessage.content,
+          sentAt: createdMessage.sentAt.toISOString(),
+        },
+      };
+
+      await OutboxEvent.create(
+        [
+          {
+            eventID,
+            topic: messageSentTopic,
+            key: conversationID.toString(),
+            payload: event,
+          },
+        ],
+        { session },
+      );
+
+      conversation.updatedAt = new Date();
+      await conversation.save({ session });
+      message = createdMessage;
+    });
+    return message;
+  } finally {
+    await session.endSession();
+  }
 }

@@ -1,6 +1,8 @@
+export const messageSentTopic = "message-sent";
+
 export const messageTopics = [
     {
-        topic: "message-sent"
+        topic: messageSentTopic
     },
     {
         topic: "message-edit"
