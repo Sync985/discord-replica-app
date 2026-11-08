@@ -12,6 +12,7 @@ services:
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection
       - ./services/kafka:/app/services/kafka
+      - ./services/mongo:/app/services/mongo
     environment:
       - DB_HOST=${DB_HOST}
       - DB_USER=${DB_USER}

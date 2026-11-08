@@ -90,11 +90,11 @@ router.patch("/messages/:messageID", requireAuth, async (req, res) => {
   res.json(await updateMessage(req.params.messageID, req.auth.email, req.body.content));
 });
 
-router.delete("/messages/:messageID", async (req, res) => {
+router.delete("/messages/:messageID", requireAuth, async (req, res) => {
   res.json(await deleteMessage(req.params.messageID, req.auth.email));
 });
 
-router.post("/conversations", async (req, res) => {
+router.post("/conversations", requireAuth, async (req, res) => {
   if (!Array.isArray(req.body.participantEmails)) {
     throw new HttpError(400, "participantEmails must be an array.");
   }
@@ -109,10 +109,12 @@ router.post("/conversations", async (req, res) => {
  * GET messages: HTTP GET -> MongoDB -> response
  * POST message: HTTP POST -> MongoDB transaction [message + outbox event] -> response
  *                                             |
- *                                  background outbox publisher -> Kafka -> consumers
+ *                                  background outbox publisher -> Kafka
+ *                                             |
+ *                                  socket consumer -> authorized room
  *
  * MongoDB remains authoritative for reads. The outbox retries Kafka delivery independently
- * from the HTTP request, so Kafka outages do not lose persisted messages or their events.
+ * from the HTTP request, and Socket.IO delivers Kafka events to connected room members.
  */
 router.get("/conversations", requireAuth, async (req, res) => {
   res.json(await listConversations(req.auth.email));

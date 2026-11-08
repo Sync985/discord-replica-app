@@ -9,11 +9,41 @@ import {
   ServerRelations,
 } from "../mongo/models.js";
 import { messageSentTopic } from "../kafka/topics.js";
+import { randomUUID } from "node:crypto";
 
 const [LIMIT, OFFSET] = [50, 0]
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
+
+function messageRoom(message) {
+  return message.conversationID
+    ? { type: "dm", id: message.conversationID.toString() }
+    : { type: "channel", id: message.channelID };
+}
+
+async function enqueueMessageEvent(session, eventType, message) {
+  const eventID = randomUUID();
+  const plainMessage = message.toObject();
+  await OutboxEvent.create(
+    [{
+      eventID,
+      topic: messageSentTopic,
+      key: message.conversationID
+        ? message.conversationID.toString()
+        : message.channelID,
+      payload: {
+        eventID,
+        eventType,
+        occurredAt: new Date().toISOString(),
+        room: messageRoom(message),
+        messageID: message._id.toString(),
+        message: plainMessage,
+      },
+    }],
+    { session },
+  );
+}
 
 function pagination() {
   const limit = Number(LIMIT ?? DEFAULT_PAGE_SIZE);
@@ -133,7 +163,7 @@ export async function setChannelMemberAccess(channelID, targetEmail, requesterEm
   return updated.channels.find((entry) => entry.channelID === channelID);
 }
 
-async function assertChannelAccess(channel, email) {
+export async function assertChannelAccess(channel, email) {
   const { relations } = await requireServerMember(channel.serverID, email);
   const embeddedChannel = relations.channels.find((entry) => entry.channelID === channel.channelID);
   if (!embeddedChannel) {
@@ -162,12 +192,26 @@ export async function listMessages(channelID, email, query) {
 export async function createChannelMessage(channelID, email, content) {
   const channel = await getChannel(channelID);
   await assertChannelAccess(channel, email);
-  return Message.create({
-    serverID: channel.serverID,
-    channelID,
-    authorEmail: email,
-    content: content.trim(),
-  });
+  const session = await mongoose.startSession();
+  let message;
+  try {
+    await session.withTransaction(async () => {
+      const [createdMessage] = await Message.create(
+        [{
+          serverID: channel.serverID,
+          channelID,
+          authorEmail: email,
+          content: content.trim(),
+        }],
+        { session },
+      );
+      await enqueueMessageEvent(session, "message.sent", createdMessage);
+      message = createdMessage;
+    });
+    return message;
+  } finally {
+    await session.endSession();
+  }
 }
 
 export async function updateMessage(messageID, email, content) {
@@ -188,15 +232,29 @@ export async function updateMessage(messageID, email, content) {
       throw new HttpError(403, "Only the message author or server creator can edit this message.");
     }
   }
-  message.content = content.trim();
-  const updated = await message.save();
-  if (message.conversationID) {
-    await DirectMessageConversation.updateOne(
-      { _id: message.conversationID },
-      { $set: { updatedAt: new Date() } },
-    );
+  const session = await mongoose.startSession();
+  let updated;
+  try {
+    await session.withTransaction(async () => {
+      const currentMessage = await Message.findById(messageID).session(session);
+      if (!currentMessage) {
+        throw new HttpError(404, "Message not found.");
+      }
+      currentMessage.content = content.trim();
+      updated = await currentMessage.save({ session });
+      await enqueueMessageEvent(session, "message.updated", updated);
+      if (updated.conversationID) {
+        await DirectMessageConversation.updateOne(
+          { _id: updated.conversationID },
+          { $set: { updatedAt: new Date() } },
+          { session },
+        );
+      }
+    });
+    return updated;
+  } finally {
+    await session.endSession();
   }
-  return updated;
 }
 
 export async function deleteMessage(messageID, email) {
@@ -220,8 +278,20 @@ export async function deleteMessage(messageID, email) {
       throw new HttpError(403, "Only the message author or server creator can delete this message.");
     }
   }
-  await message.deleteOne();
-  return { messageID };
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const currentMessage = await Message.findById(messageID).session(session);
+      if (!currentMessage) {
+        throw new HttpError(404, "Message not found.");
+      }
+      await enqueueMessageEvent(session, "message.deleted", currentMessage);
+      await currentMessage.deleteOne({ session });
+    });
+    return { messageID };
+  } finally {
+    await session.endSession();
+  }
 }
 
 export async function createConversation(participantEmails, email) {
@@ -254,7 +324,7 @@ export async function listConversations(email) {
     .lean();
 }
 
-async function requireConversationMember(conversationID, email, session) {
+export async function requireConversationMember(conversationID, email, session) {
   const query = DirectMessageConversation.findById(conversationID);
   if (session) {
     query.session(session);
@@ -291,31 +361,7 @@ export async function createDirectMessage(conversationID, email, content) {
         [{ conversationID, authorEmail: email, content: content.trim() }],
         { session },
       );
-      const eventID = createdMessage._id.toString();
-      const event = {
-        eventID,
-        eventType: "message.sent",
-        occurredAt: createdMessage.sentAt.toISOString(),
-        message: {
-          id: eventID,
-          conversationID: conversationID.toString(),
-          authorEmail: email,
-          content: createdMessage.content,
-          sentAt: createdMessage.sentAt.toISOString(),
-        },
-      };
-
-      await OutboxEvent.create(
-        [
-          {
-            eventID,
-            topic: messageSentTopic,
-            key: conversationID.toString(),
-            payload: event,
-          },
-        ],
-        { session },
-      );
+      await enqueueMessageEvent(session, "message.sent", createdMessage);
 
       conversation.updatedAt = new Date();
       await conversation.save({ session });

@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import express from "express";
 import cors from "cors";
-import jwt from 'jsonwebtoken';
+import jwt from "jsonwebtoken";
+import http from "node:http";
+import { Server as SocketIOServer } from "socket.io";
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -39,17 +41,11 @@ export function createToken(account) {
     discordName: account.discordName
   }
   const JWT_EXPIRES = 2
-  return jwt.sign(payload, jwtSecret(), {expiresIn: `${JWT_EXPIRES}h`})
+  return jwt.sign(payload, jwtSecret(), { expiresIn: `${JWT_EXPIRES}h` })
 }
 
-function verifyToken(token) {
-  try {
-    const decoded = jwt.verify(token, jwtSecret())
-    // console.log(decoded)
-    return decoded
-  } catch (error) {
-    console.log(error)
-  }
+export function verifyToken(token) {
+  return jwt.verify(token, jwtSecret());
 }
 
 export function requireAuth(req, res, next) {
@@ -67,15 +63,56 @@ export function requireAuth(req, res, next) {
   }
 }
 
-export function createApp(router, producer, consumer) {
-  // let producer = (producer instanceof KafkaProducer) && producer
-  // let consumer = (consumer instanceof KafkaConsumer) && consumer
+
+export function createApp(router, { socketIo = false } = {}) {
   const app = express();
+  const server = http.createServer(app);
+  const allowedOrigins = (process.env.CLIENT_ORIGINS ?? process.env.CLIENT_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const io = socketIo
+    ? new SocketIOServer(server, {
+        cors: { origin: allowedOrigins.length ? allowedOrigins : true },
+      })
+    : null;
+
+  if (io) {
+    io.use((socket, next) => {
+      const token = socket.handshake.auth?.token;
+      if (typeof token !== "string" || !token) {
+        next(new Error("A bearer token is required."));
+        return;
+      }
+
+      try {
+        const auth = verifyToken(token);
+        if (
+          typeof auth.email !== "string" ||
+          !auth.email ||
+          typeof auth.exp !== "number"
+        ) {
+          throw new Error("The token does not identify a user.");
+        }
+        socket.data.auth = auth;
+        const expiryTimer = setTimeout(
+          () => socket.disconnect(true),
+          Math.max(0, auth.exp * 1000 - Date.now()),
+        );
+        expiryTimer.unref();
+        socket.once("disconnect", () => clearTimeout(expiryTimer));
+        next();
+      } catch {
+        next(new Error("A valid bearer token is required."));
+      }
+    });
+  }
+
   app.use(cors());
   app.use(express.json());
   app.get("/health", (req, res) => res.json({ status: "ok" }));
 
-  app.locals.kafka = { producer, consumer }; // Set before registering routes
+  app.locals.io = io;
   app.use(router);
   app.use((req, res, next) => next(new HttpError(404, "Endpoint not found.")));
   app.use((error, req, res, next) => {
@@ -105,7 +142,8 @@ export function createApp(router, producer, consumer) {
     console.error(`${req.method} ${req.originalUrl} failed:`, error);
     return res.status(500).json({ error: "An unexpected server error occurred." });
   });
-  return app;
+  server.io = io;
+  return server;
 }
 
 export function requireFields(body, fields) {

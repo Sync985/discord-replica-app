@@ -47,7 +47,7 @@ export async function register(input) {
     password: await hashPassword(input.password),
     avatarURL: input.avatarURL ?? "",
     // discordName: input.discordName ?? "",
-    discordName: input.fullname.trim(),
+    discordName: input.fullName.trim(),
     idTag: input.idTag ?? "",
     aliases: input.aliases ?? "",
   };
@@ -64,7 +64,10 @@ export async function register(input) {
     return createdUser;
   });
 
-  return { user, token: createToken(email, input.fullName.trim()) };
+  return {
+    user,
+    token: createToken({ email, discordName: accountData.discordName }),
+  };
 }
 
 export async function login(input) {

@@ -2,35 +2,22 @@ import "./env.js";
 import mongoose from "mongoose";
 import { connectMongo } from "../connection/config.js";
 import { createApp } from "./http.js";
-import {
-  DirectMessageConversation,
-  Message,
-  OutboxEvent,
-} from "../mongo/models.js";
-import KafkaProducer from "../kafka/producer.js";
-import { normalizeBrokers } from "../kafka/index.js";
-import { startOutboxPublisher } from "../kafka/outbox.js";
 
-export async function startService({ router, port, mongo }) {
+export async function startService({
+  router,
+  port,
+  mongo,
+  socketIo = false,
+  initialize,
+  configureServer,
+}) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`Invalid service port: ${port}`);
   }
 
-  let channelProducer;
   try {
-    if (router.serviceName === "Channel") {
-      const brokers = normalizeBrokers(process.env.KAFKA_BROKERS ?? "");
-      channelProducer = new KafkaProducer("channel-service", brokers).createProducer();
-    }
     if (mongo) {
       await connectMongo();
-    }
-    if (router.serviceName === "Channel") {
-      await Promise.all([
-        DirectMessageConversation.init(),
-        Message.init(),
-        OutboxEvent.init(),
-      ]);
     }
   } catch (error) {
     if (mongo) {
@@ -43,25 +30,53 @@ export async function startService({ router, port, mongo }) {
     throw error;
   }
 
-  let stopOutboxPublisher;
-  if (router.serviceName === "Channel") {
-    stopOutboxPublisher = startOutboxPublisher(channelProducer);
-  }
+  let stopServices;
+  let stopServer;
+  let server;
 
-  const app = createApp(router);
-  const server = app.listen(port, "0.0.0.0", () => {
-    console.log(`${router.serviceName} service listening on port ${port}`);
-  });
+  try {
+    if (initialize) {
+      stopServices = await initialize();
+    }
+    server = createApp(router, { socketIo, });
+    if (configureServer) {
+      stopServer = await configureServer(server);
+    }
+    server.listen(port, "0.0.0.0", () => {
+      console.log(`${router.serviceName} service listening on port ${port}`);
+    });
+  } catch (error) {
+    if (stopServer) {
+      await stopServer();
+    }
+    if (server?.io) {
+      server.io.close();
+    }
+    if (stopServices) {
+      await stopServices();
+    }
+    if (mongo) {
+      await mongoose.disconnect();
+    }
+    throw error;
+  }
 
   let shutdownPromise;
   const shutdown = () => {
     if (!shutdownPromise) {
       shutdownPromise = (async () => {
-        await new Promise((resolve, reject) => {
-          server.close((error) => (error ? reject(error) : resolve()));
-        });
-        if (stopOutboxPublisher) {
-          await stopOutboxPublisher();
+        if (server.io) {
+          await new Promise((resolve) => server.io.close(resolve));
+        } else {
+          await new Promise((resolve, reject) => {
+            server.close((error) => (error ? reject(error) : resolve()));
+          });
+        }
+        if (stopServer) {
+          await stopServer();
+        }
+        if (stopServices) {
+          await stopServices();
         }
         if (mongo) {
           await mongoose.disconnect();

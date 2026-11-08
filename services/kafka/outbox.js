@@ -18,7 +18,7 @@ async function claimNextEvent() {
     {
       $set: { status: "processing", lockedUntil: new Date(now.getTime() + LOCK_DURATION_MS) },
     },
-    { new: true, sort: { createdAt: 1 } },
+    { returnDocument: "after", sort: { createdAt: 1 } },
   );
 }
 
