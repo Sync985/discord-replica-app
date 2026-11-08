@@ -1,9 +1,11 @@
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { io } from 'socket.io-client'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('token'))
+  const [socket, setSocket] = useState(null)
   const [user,  setUser]  = useState(() => {
     const u = localStorage.getItem('authUser')
     return u ? JSON.parse(u) : null
@@ -23,8 +25,24 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  useEffect(() => {
+    if (!token) {
+      setSocket(null)
+      return undefined
+    }
+
+    const channelSocket = io(
+      import.meta.env.VITE_CHANNEL_API_URL || 'http://localhost:3003',
+      { auth: { token } },
+    )
+    setSocket(channelSocket)
+    return () => {
+      channelSocket.disconnect()
+    }
+  }, [token])
+
   return (
-    <AuthContext.Provider value={{ token, user, login, logout, isAuth: !!token }}>
+    <AuthContext.Provider value={{ token, user, socket, login, logout, isAuth: !!token }}>
       {children}
     </AuthContext.Provider>
   )

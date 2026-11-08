@@ -1,45 +1,92 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { channelApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import { formatDateTime, autoResize } from '../utils.js'
-
-const POLL_INTERVAL = 3000
+function mergeMessages(current, incoming) {
+  const byId = new Map(current.map(message => [message._id, message]))
+  incoming.forEach(message => {
+    if (message?._id) byId.set(message._id, message)
+  })
+  return [...byId.values()].sort(
+    (left, right) => new Date(left.sentAt) - new Date(right.sentAt),
+  )
+}
 
 export default function MessagePane({ target }) {
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
-  const { user } = useAuth()
+  const { user, socket } = useAuth()
   const [messages, setMessages] = useState([])
-  const [input, setInput]       = useState('')
-  const [loading, setLoading]   = useState(false)
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
   const [editingId, setEditingId] = useState(null)
-  const [editText, setEditText]   = useState('')
-  const bottomRef  = useRef(null)
-  const pollRef    = useRef(null)
-  const inputRef   = useRef(null)
+  const [editText, setEditText] = useState('')
+  const bottomRef = useRef(null)
+  const inputRef = useRef(null)
+  const targetKey = `${target?.type ?? ''}:${target?.id ?? ''}`
+  const targetKeyRef = useRef(targetKey)
+  targetKeyRef.current = targetKey
 
-  const loadMessages = async () => {
+  const loadMessages = useCallback(async () => {
     if (!target) return
+    const requestTargetKey = targetKey
     try {
       const msgs = target.type === 'channel'
         ? await channelApi.listMessages(target.id)
         : await channelApi.listDMMessages(target.id)
-      // console.log(msgs)
       const items = Array.isArray(msgs) ? msgs : msgs?.items
-      setMessages(Array.isArray(items) ? [...items].reverse() : [])
-    } catch {/* ignore during polling */}
-  }
+      if (targetKeyRef.current === requestTargetKey && Array.isArray(items)) {
+        setMessages(previous => mergeMessages(previous, items))
+      }
+    } catch {/* ignore during polling */ }
+  }, [target?.type, target?.id, targetKey])
 
   useEffect(() => {
     if (!target) return
     setMessages([])
     setLoading(true)
-    loadMessages().finally(() => setLoading(false))
+    const requestTargetKey = targetKey
+    loadMessages().finally(() => {
+      if (targetKeyRef.current === requestTargetKey) setLoading(false)
+    })
+  }, [target?.type, target?.id, loadMessages])
 
-    clearInterval(pollRef.current)
-    pollRef.current = setInterval(loadMessages, POLL_INTERVAL)
-    return () => clearInterval(pollRef.current)
-  }, [target?.type, target?.id])
+  useEffect(() => {
+    if (!target || !socket) return
+    const room = { type: target.type === 'dm' ? 'dm' : 'channel', id: target.id }
+
+    const joinRoom = () => {
+      socket.emit('room:join', room, response => {
+        if (!response?.ok) {
+          console.error('Unable to join Socket.IO message room:', response?.error)
+          return
+        }
+        void loadMessages()
+      })
+    }
+
+    const handleMessageEvent = event => {
+      if (event?.room?.type !== room.type || event.room.id !== room.id) return
+      const message = event.message?._id
+        ? event.message
+        : { ...event.message, _id: event.message?.id ?? event.messageID }
+      if (event.eventType === 'message.deleted') {
+        setMessages(previous => previous.filter(item => item._id !== event.messageID))
+      } else if (event.eventType === 'message.sent' || event.eventType === 'message.updated') {
+        setMessages(previous => mergeMessages(previous, [message]))
+      }
+    }
+
+    socket.on('connect', joinRoom)
+    socket.on('message:event', handleMessageEvent)
+    if (socket.connected) joinRoom()
+
+    return () => {
+      socket.off('connect', joinRoom)
+      socket.off('message:event', handleMessageEvent)
+      if (socket.connected) socket.emit('room:leave', room)
+    }
+  }, [socket, target?.type, target?.id, loadMessages])
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -58,7 +105,7 @@ export default function MessagePane({ target }) {
       } else {
         msg = await channelApi.sendDMMessage(target.id, content)
       }
-      setMessages(prev => prev.length > 0 ? [...prev, msg]: [msg])
+      setMessages(prev => mergeMessages(prev, [msg]))
     } catch (err) {
       alert(err.message)
     }
