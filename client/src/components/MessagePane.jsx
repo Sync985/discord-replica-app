@@ -3,6 +3,69 @@ import { channelApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import { formatDateTime, autoResize } from '../utils.js'
+
+const MAX_ATTACHMENTS = 10
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+const MAX_IMAGE_DIMENSION = 1920
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function readAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function prepareAttachment(file) {
+  let preparedFile = file
+  let optimized = false
+  const canCompress = file.type.startsWith('image/')
+    && !['image/gif', 'image/svg+xml'].includes(file.type.toLowerCase())
+
+  if (canCompress && typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(file)
+    try {
+      const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82))
+      if (compressed && compressed.type === 'image/webp' && compressed.size < file.size) {
+        const baseName = file.name.replace(/\.[^.]+$/, '')
+        preparedFile = new File([compressed], `${baseName}.webp`, {
+          type: 'image/webp',
+          lastModified: file.lastModified,
+        })
+        optimized = true
+      }
+    } finally {
+      bitmap.close()
+    }
+  }
+
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    name: preparedFile.name,
+    type: preparedFile.type || 'application/octet-stream',
+    size: preparedFile.size,
+    data: await readAsDataURL(preparedFile),
+    path: file.webkitRelativePath || '',
+    isImage: preparedFile.type.startsWith('image/'),
+    optimized,
+    previewUrl: preparedFile.type.startsWith('image/')
+      ? URL.createObjectURL(preparedFile)
+      : '',
+  }
+}
+
 function mergeMessages(current, incoming) {
   const byId = new Map(current.map(message => [message._id, message]))
   incoming.forEach(message => {
@@ -21,11 +84,24 @@ export default function MessagePane({ target }) {
   const [loading, setLoading] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
+  const [attachments, setAttachments] = useState([])
+  const [processingAttachments, setProcessingAttachments] = useState(false)
+  const [sending, setSending] = useState(false)
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const folderInputRef = useRef(null)
+  const attachmentsRef = useRef(attachments)
+  attachmentsRef.current = attachments
   const targetKey = `${target?.type ?? ''}:${target?.id ?? ''}`
   const targetKeyRef = useRef(targetKey)
   targetKeyRef.current = targetKey
+
+  useEffect(() => () => {
+    attachmentsRef.current.forEach(attachment => {
+      if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl)
+    })
+  }, [])
 
   const loadMessages = useCallback(async () => {
     if (!target) return
@@ -74,6 +150,7 @@ export default function MessagePane({ target }) {
         setMessages(previous => previous.filter(item => item._id !== event.messageID))
       } else if (event.eventType === 'message.sent' || event.eventType === 'message.updated') {
         setMessages(previous => mergeMessages(previous, [message]))
+        if (message.attachments?.some(attachment => !attachment.data)) void loadMessages()
       }
     }
 
@@ -95,20 +172,70 @@ export default function MessagePane({ target }) {
 
   async function sendMessage() {
     const content = input.trim()
-    if (!content || !target) return
-    setInput('')
-    if (inputRef.current) { inputRef.current.style.height = 'auto' }
+    if ((!content && !attachments.length) || !target || sending || processingAttachments) return
+    setSending(true)
     try {
       let msg
+      const uploadAttachments = attachments.map(({ name, type, size, data, path }) => ({
+        name, type, size, data, path,
+      }))
       if (target.type === 'channel') {
-        msg = await channelApi.sendMessage(target.id, content)
+        msg = await channelApi.sendMessage(target.id, content, uploadAttachments)
       } else {
-        msg = await channelApi.sendDMMessage(target.id, content)
+        msg = await channelApi.sendDMMessage(target.id, content, uploadAttachments)
       }
       setMessages(prev => mergeMessages(prev, [msg]))
+      setInput('')
+      attachments.forEach(attachment => {
+        if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl)
+      })
+      setAttachments([])
+      if (inputRef.current) inputRef.current.style.height = 'auto'
     } catch (err) {
       alert(err.message)
+    } finally {
+      setSending(false)
     }
+  }
+
+  async function addAttachments(fileList) {
+    const files = Array.from(fileList)
+    if (!files.length) return
+    if (attachments.length + files.length > MAX_ATTACHMENTS) {
+      alert(`You can attach up to ${MAX_ATTACHMENTS} files per message.`)
+      return
+    }
+
+    setProcessingAttachments(true)
+    const prepared = []
+    try {
+      for (const file of files) {
+        if (file.size > 25 * 1024 * 1024) {
+          throw new Error(`${file.name} exceeds the 25 MB per-file limit.`)
+        }
+        prepared.push(await prepareAttachment(file))
+      }
+      const totalBytes = [...attachments, ...prepared].reduce((total, file) => total + file.size, 0)
+      if (totalBytes > MAX_ATTACHMENT_BYTES) {
+        throw new Error('Attachments cannot exceed 8 MB total after image compression.')
+      }
+      setAttachments(current => [...current, ...prepared])
+    } catch (error) {
+      prepared.forEach(file => {
+        if (file.previewUrl) URL.revokeObjectURL(file.previewUrl)
+      })
+      alert(error.message)
+    } finally {
+      setProcessingAttachments(false)
+    }
+  }
+
+  function removeAttachment(id) {
+    setAttachments(current => {
+      const removed = current.find(attachment => attachment.id === id)
+      if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl)
+      return current.filter(attachment => attachment.id !== id)
+    })
   }
 
   function onKeyDown(e) {
@@ -193,7 +320,29 @@ export default function MessagePane({ target }) {
                       </div>
                     </>
                   ) : (
-                    <div className="msg-content">{msg.content}</div>
+                    <>
+                      {msg.content && <div className="msg-content">{msg.content}</div>}
+                      {msg.attachments?.length > 0 && (
+                        <div className="message-attachments">
+                          {msg.attachments.map((attachment, index) => (
+                            <a
+                              className={`message-attachment${attachment.type?.startsWith('image/') ? ' image-attachment' : ''}`}
+                              href={attachment.data || undefined}
+                              download={attachment.name}
+                              key={`${attachment.name}-${index}`}
+                            >
+                              {attachment.type?.startsWith('image/') && attachment.data && (
+                                <img src={attachment.data} alt={attachment.name} loading="lazy" />
+                              )}
+                              <span className="attachment-name">
+                                {attachment.data ? (attachment.path || attachment.name) : 'Loading attachment…'}
+                              </span>
+                              <span className="attachment-size">{formatFileSize(attachment.size)}</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
                 {isMe && !isEditing && (
@@ -211,7 +360,72 @@ export default function MessagePane({ target }) {
 
       {/* Input bar */}
       <div className="message-input-bar">
+        {attachments.length > 0 && (
+          <div className="attachment-previews">
+            {attachments.map(attachment => (
+              <div className="attachment-preview" key={attachment.id}>
+                {attachment.isImage
+                  ? <img src={attachment.previewUrl} alt={attachment.name} />
+                  : <span className="file-preview-icon">📄</span>}
+                <div className="attachment-preview-info">
+                  <span className="attachment-name" title={attachment.path || attachment.name}>
+                    {attachment.path || attachment.name}
+                  </span>
+                  <span className="attachment-size">
+                    {attachment.isImage ? (attachment.optimized ? 'HD compressed · ' : 'Original · ') : ''}
+                    {formatFileSize(attachment.size)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="remove-attachment"
+                  onClick={() => removeAttachment(attachment.id)}
+                  aria-label={`Remove ${attachment.name}`}
+                >×</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {processingAttachments && <div className="attachment-status">Preparing files and optimizing images…</div>}
+        <input
+          ref={fileInputRef}
+          className="file-picker"
+          type="file"
+          multiple
+          onChange={event => {
+            void addAttachments(event.target.files)
+            event.target.value = ''
+          }}
+        />
+        <input
+          ref={folderInputRef}
+          className="file-picker"
+          type="file"
+          multiple
+          webkitdirectory=""
+          directory=""
+          onChange={event => {
+            void addAttachments(event.target.files)
+            event.target.value = ''
+          }}
+        />
         <div className="message-input-wrapper">
+          <button
+            type="button"
+            className="attach-btn"
+            title="Attach files"
+            aria-label="Attach files"
+            disabled={processingAttachments || sending}
+            onClick={() => fileInputRef.current?.click()}
+          >＋</button>
+          <button
+            type="button"
+            className="attach-btn folder-attach-btn"
+            title="Attach a folder"
+            aria-label="Attach a folder"
+            disabled={processingAttachments || sending}
+            onClick={() => folderInputRef.current?.click()}
+          >📁</button>
           <textarea
             ref={inputRef}
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}
@@ -222,12 +436,10 @@ export default function MessagePane({ target }) {
           />
           <button
             className="send-btn"
-            disabled={!input.trim()}
+            disabled={(!input.trim() && !attachments.length) || processingAttachments || sending}
             onClick={sendMessage}
             title="Send"
-          >
-            ➤
-          </button>
+          >{sending ? '…' : '➤'}</button>
         </div>
       </div>
     </div>

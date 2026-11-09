@@ -67,14 +67,14 @@ export const channelApi = {
   update:         (channelID, data)       => request('channel', 'PATCH',  `/channels/${channelID}`, data),
   delete:         (channelID)             => request('channel', 'DELETE', `/channels/${channelID}`),
   listMessages:   (channelID)      => request('channel', 'GET',    `/channels/${channelID}/messages`), //! query
-  sendMessage:    (channelID, content)    => request('channel', 'POST',   `/channels/${channelID}/messages`, { content }),
+  sendMessage:    (channelID, content, attachments = [])    => request('channel', 'POST',   `/channels/${channelID}/messages`, { content, attachments }),
   editMessage:    (messageID, content)    => request('channel', 'PATCH',  `/messages/${messageID}`, { content }),
   deleteMessage:  (messageID)             => request('channel', 'DELETE', `/messages/${messageID}`),
   // DMs
   listConversations: ()                           => request('channel', 'GET',  '/conversations'),
   createConversation: (participantEmails)         => request('channel', 'POST', '/conversations', { participantEmails }),
   listDMMessages: (convID)                 => request('channel', 'GET',  `/conversations/${convID}/messages`), //!query
-  sendDMMessage:  (convID, content)               => request('channel', 'POST', `/conversations/${convID}/messages`, { content }),
+  sendDMMessage:  (convID, content, attachments = []) => request('channel', 'POST', `/conversations/${convID}/messages`, { content, attachments }),
   // Channel access
   grantAccess: (channelID, email)  => request('channel', 'PUT',    `/channels/${channelID}/authorized-members/${encodeURIComponent(email)}`),
   revokeAccess:(channelID, email)  => request('channel', 'DELETE', `/channels/${channelID}/authorized-members/${encodeURIComponent(email)}`),

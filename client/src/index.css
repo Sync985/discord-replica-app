@@ -490,6 +490,31 @@ input, textarea {
   white-space: pre-wrap;
 }
 
+.message-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.message-attachment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 240px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--bg-secondary);
+}
+
+.message-attachment:hover { border-color: var(--accent); }
+.message-attachment img { max-width: 220px; max-height: 220px; object-fit: contain; border-radius: 4px; }
+.attachment-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-size { color: var(--text-muted); font-size: 12px; }
+
 .msg-actions {
   display: none;
   gap: 4px;
@@ -551,6 +576,45 @@ input, textarea {
   flex-shrink: 0;
 }
 
+.file-picker { display: none; }
+
+.attachment-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.attachment-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+  max-width: 260px;
+  padding: 6px 28px 6px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+}
+
+.attachment-preview img {
+  width: 52px;
+  height: 52px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.file-preview-icon { font-size: 28px; padding: 0 10px; }
+.attachment-preview-info { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.attachment-preview-info .attachment-name { font-size: 13px; }
+.remove-attachment { position: absolute; top: 2px; right: 6px; color: var(--text-muted); font-size: 20px; }
+.remove-attachment:hover { color: var(--danger); }
+.attachment-status { margin: 0 0 8px; color: var(--text-muted); font-size: 12px; }
+
 .message-input-wrapper {
   background: var(--bg-hover);
   border-radius: 8px;
@@ -571,6 +635,20 @@ input, textarea {
   max-height: 200px;
   overflow-y: auto;
 }
+
+.attach-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.attach-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-selected); }
+.attach-btn:disabled { opacity: .4; cursor: not-allowed; }
+.folder-attach-btn { font-size: 15px; }
 
 .message-input-wrapper textarea::placeholder { color: var(--text-muted); }
 
