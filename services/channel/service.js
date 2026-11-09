@@ -17,6 +17,14 @@ const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 const MAX_ATTACHMENT_COUNT = 10;
 const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+const CHANNEL_TYPES = new Set(["text", "voice"]);
+
+function normalizeChannelType(channelType) {
+  if (typeof channelType !== "string" || !CHANNEL_TYPES.has(channelType.trim())) {
+    throw new HttpError(400, "channelType must be either text or voice.");
+  }
+  return channelType.trim();
+}
 
 function normalizeAttachments(attachments = []) {
   if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENT_COUNT) {
@@ -121,6 +129,7 @@ export async function getChannel(channelID) {
 }
 
 export async function createChannel(input) {
+  const channelType = normalizeChannelType(input.channelType);
   const server = await prisma.server.findUnique({
     where: { serverID: input.serverID },
     select: { serverID: true },
@@ -133,7 +142,7 @@ export async function createChannel(input) {
     data: {
       serverID: input.serverID,
       channelName: input.channelName.trim(),
-      channelType: input.channelType.trim(),
+      channelType,
     },
   });
   try {
@@ -155,10 +164,13 @@ export async function updateChannel(channelID, input) {
   const data = {};
   for (const field of ["channelName", "channelType"]) {
     if (input[field] !== undefined) {
-      if (typeof input[field] !== "string" || !input[field].trim()) {
+      if (field === "channelType") {
+        data.channelType = normalizeChannelType(input.channelType);
+      } else if (typeof input[field] !== "string" || !input[field].trim()) {
         throw new HttpError(400, `${field} must be a non-empty string.`);
+      } else {
+        data[field] = input[field].trim();
       }
-      data[field] = input[field].trim();
     }
   }
   if (!Object.keys(data).length) {
