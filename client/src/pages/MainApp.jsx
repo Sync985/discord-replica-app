@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../AuthContext.jsx'
 import { serverApi } from '../api.js'
 import ServerRail from '../components/ServerRail.jsx'
@@ -6,6 +6,7 @@ import ChannelSidebar from '../components/ChannelSidebar.jsx'
 import MessagePane from '../components/MessagePane.jsx'
 import MemberList from '../components/MemberList.jsx'
 import Avatar from '../components/Avatar.jsx'
+import VoiceCall from '../components/VoiceCall.jsx'
 
 export default function MainApp() {
   const { user, logout } = useAuth()
@@ -15,6 +16,23 @@ export default function MainApp() {
   const [serverInfo, setServerInfo]             = useState(null)
   const [selectedTarget, setSelectedTarget]     = useState(null)
   const [isCreator, setIsCreator]               = useState(false)
+  const [voiceTarget, setVoiceTarget]           = useState(null)
+
+  const selectTarget = useCallback(target => {
+    setSelectedTarget(target)
+    if (target?.type === 'voice') {
+      setVoiceTarget({
+        type: target.roomType,
+        id: target.id,
+        name: target.name,
+        serverID: target.serverID,
+      })
+    }
+  }, [])
+
+  const startVoiceCall = useCallback(target => {
+    setVoiceTarget({ type: target.type, id: target.id, name: target.name })
+  }, [])
 
   // When server changes, fetch info + membership
   useEffect(() => {
@@ -58,14 +76,25 @@ export default function MainApp() {
         serverName={serverInfo?.serverName ?? ''}
         isCreator={isCreator}
         selectedTarget={selectedTarget}
-        onSelect={setSelectedTarget}
+        onSelect={selectTarget}
         onServerInvalidated={setSelectedServerID}
         onLeave={leaveServer}
         onDeleteServer={deleteServer}
       />
 
       {/* Main content area */}
-      <MessagePane target={selectedTarget} />
+      <MessagePane
+        target={selectedTarget}
+        onStartVoice={startVoiceCall}
+        activeVoiceTarget={voiceTarget}
+      />
+      {voiceTarget && (
+        <VoiceCall
+          key={`${voiceTarget.type}:${voiceTarget.id}`}
+          target={voiceTarget}
+          onClose={() => setVoiceTarget(null)}
+        />
+      )}
 
       {/* Member list (only in server view) */}
       {selectedServerID && (

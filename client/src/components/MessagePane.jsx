@@ -76,7 +76,7 @@ function mergeMessages(current, incoming) {
   )
 }
 
-export default function MessagePane({ target }) {
+export default function MessagePane({ target, onStartVoice, activeVoiceTarget }) {
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
   const { user, socket } = useAuth()
   const [messages, setMessages] = useState([])
@@ -103,7 +103,7 @@ export default function MessagePane({ target }) {
   }, [])
 
   const loadMessages = useCallback(async () => {
-    if (!target) return
+    if (!target || target.type === 'voice') return
     const requestTargetKey = targetKey
     try {
       const msgs = target.type === 'channel'
@@ -117,7 +117,11 @@ export default function MessagePane({ target }) {
   }, [target?.type, target?.id, targetKey])
 
   useEffect(() => {
-    if (!target) return
+    if (!target || target.type === 'voice') {
+      setMessages([])
+      setLoading(false)
+      return
+    }
     setMessages([])
     setLoading(true)
     const requestTargetKey = targetKey
@@ -127,7 +131,7 @@ export default function MessagePane({ target }) {
   }, [target?.type, target?.id, loadMessages])
 
   useEffect(() => {
-    if (!target || !socket) return
+    if (!target || target.type === 'voice' || !socket) return
     const room = { type: target.type === 'dm' ? 'dm' : 'channel', id: target.id }
 
     const joinRoom = () => {
@@ -276,7 +280,25 @@ export default function MessagePane({ target }) {
     )
   }
 
+  if (target.type === 'voice') {
+    return (
+      <div className="message-area">
+        <div className="message-area-header">
+          <span className="ch-icon">🔊</span>
+          <span>{target.name}</span>
+        </div>
+        <div className="voice-channel-intro">
+          <span aria-hidden="true">🔊</span>
+          <h2>{target.name}</h2>
+          <p>Join the voice chat to talk with everyone in this channel.</p>
+        </div>
+      </div>
+    )
+  }
+
   const myEmail = user?.email
+  const isInVoiceCall = activeVoiceTarget?.type === target.type
+    && activeVoiceTarget?.id === target.id
 
   return (
     <div className="message-area">
@@ -284,6 +306,17 @@ export default function MessagePane({ target }) {
       <div className="message-area-header">
         <span className="ch-icon">{target.type === 'channel' ? '#' : '💬'}</span>
         <span>{target.name}</span>
+        {target.type === 'dm' && (
+          <button
+            type="button"
+            className="voice-call-start-btn"
+            onClick={() => onStartVoice(target)}
+            disabled={isInVoiceCall}
+            title={isInVoiceCall ? 'You are in this voice call' : 'Start or join a voice call'}
+          >
+            {isInVoiceCall ? 'In voice call' : 'Voice call'}
+          </button>
+        )}
       </div>
 
       {/* Message list */}

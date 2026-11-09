@@ -198,9 +198,17 @@ export default function ChannelSidebar({
             <div
               key={ch.channelID}
               className={`channel-item ${isActive ? 'active' : ''}`}
-              onClick={() => onSelect({ type: 'channel', id: ch.channelID, name: ch.channelName })}
+              onClick={() => onSelect(ch.channelType === 'voice'
+                ? {
+                    type: 'voice',
+                    roomType: 'channel',
+                    id: ch.channelID,
+                    name: ch.channelName,
+                    serverID,
+                  }
+                : { type: 'channel', id: ch.channelID, name: ch.channelName })}
             >
-              <span className="ch-prefix">#</span>
+              <span className="ch-prefix">{ch.channelType === 'voice' ? '🔊' : '#'}</span>
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {ch.channelName}
               </span>
@@ -257,8 +265,7 @@ export default function ChannelSidebar({
             onChange={e => setChForm(f => ({ ...f, channelType: e.target.value }))}
           >
             <option value="text">Text</option>
-            <option value="voice">Voice</option>
-            <option value="announcement">Announcement</option>
+            <option value="voice">Voice chat</option>
           </select>
           <div className="modal-actions">
             <button className="btn-ghost" onClick={() => { setShowCreateCh(false); setError('') }}>Cancel</button>
