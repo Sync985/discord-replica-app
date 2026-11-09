@@ -13,6 +13,12 @@ import serverRouter from "../services/server/routes.js";
 import channelRouter from "../services/channel/routes.js";
 import roleRouter from "../services/role/routes.js";
 import { createApp, createToken } from "../services/common/http.js";
+import { prisma } from "../services/common/prisma.js";
+import {
+  joinServer,
+  listServersByUser,
+  searchServersByName,
+} from "../services/server/service.js";
 import { sendMessageProducer } from "../services/kafka/producer.js";
 
 if (!process.env.JWT_SECRET) {
@@ -119,8 +125,14 @@ test("server API responds to health, requires auth, and validates request payloa
 
   assert.equal((await fetch(`${baseURL}/health`)).status, 200);
   assert.equal((await fetch(`${baseURL}/servers`)).status, 401);
+  assert.equal((await fetch(`${baseURL}/servers/search?name=study`)).status, 401);
 
-  const token = createToken("alice@example.com");
+  const token = createToken({ email: "alice@example.com" });
+
+  const invalidServerSearch = await fetch(`${baseURL}/servers/search`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(invalidServerSearch.status, 400);
 
   const invalidCreate = await fetch(`${baseURL}/servers`, {
     method: "POST",
@@ -141,6 +153,89 @@ test("server API responds to health, requires auth, and validates request payloa
     body: JSON.stringify({ nickName: 12345 }),
   });
   assert.equal(invalidJoin.status, 400);
+});
+
+test("server listing returns only servers joined by the authenticated user", async () => {
+  const originalFind = ServerRelations.find;
+  const originalFindMany = prisma.server.findMany;
+  let membershipFilter;
+  let serverQuery;
+
+  ServerRelations.find = (filter) => {
+    membershipFilter = filter;
+    return { lean: async () => [{ serverID: "joined-server" }] };
+  };
+  prisma.server.findMany = async (query) => {
+    serverQuery = query;
+    return [{ serverID: "joined-server", serverName: "Joined" }];
+  };
+
+  try {
+    assert.deepEqual(await listServersByUser("alice@example.com"), [
+      { serverID: "joined-server", serverName: "Joined" },
+    ]);
+    assert.deepEqual(membershipFilter, { "members.email": "alice@example.com" });
+    assert.deepEqual(serverQuery.where, { serverID: { in: ["joined-server"] } });
+  } finally {
+    ServerRelations.find = originalFind;
+    prisma.server.findMany = originalFindMany;
+  }
+});
+
+test("server name search returns matching server choices", async () => {
+  const originalFindMany = prisma.server.findMany;
+  let serverQuery;
+  prisma.server.findMany = async (query) => {
+    serverQuery = query;
+    return [{ serverID: "match-1", serverName: "Study Group" }];
+  };
+
+  try {
+    assert.deepEqual(await searchServersByName("  Study  "), [
+      { serverID: "match-1", serverName: "Study Group" },
+    ]);
+    assert.deepEqual(serverQuery, {
+      where: { serverName: { contains: "Study" } },
+      select: { serverID: true, serverName: true },
+      orderBy: { serverName: "asc" },
+    });
+  } finally {
+    prisma.server.findMany = originalFindMany;
+  }
+});
+
+test("joining a server uses the account Discord name when no nickname is supplied", async () => {
+  const originalServerFindUnique = prisma.server.findUnique;
+  const originalAccountFindUnique = prisma.userAccount.findUnique;
+  const originalUpdateOne = ServerRelations.updateOne;
+  const originalFindOne = ServerRelations.findOne;
+  let insertedMember;
+
+  prisma.server.findUnique = async () => ({ serverID: "server-1" });
+  prisma.userAccount.findUnique = async () => ({
+    email: "alice@example.com",
+    discordName: "Alice Discord",
+  });
+  ServerRelations.updateOne = async (filter, update) => {
+    insertedMember = update.$push.members;
+    return { matchedCount: 1 };
+  };
+  ServerRelations.findOne = () => ({
+    lean: async () => ({
+      members: [{ email: "alice@example.com", nickName: insertedMember.nickName }],
+    }),
+  });
+
+  try {
+    const member = await joinServer("server-1", "alice@example.com", "");
+    assert.equal(insertedMember.nickName, "Alice Discord");
+    assert.equal(member.nickName, "Alice Discord");
+  } finally {
+    prisma.server.findUnique = originalServerFindUnique;
+    prisma.userAccount.findUnique = originalAccountFindUnique;
+    ServerRelations.updateOne = originalUpdateOne;
+    ServerRelations.findOne = originalFindOne;
+  }
 });
 
 test("channel API responds to health, requires auth, and validates channel/message payloads", async (t) => {

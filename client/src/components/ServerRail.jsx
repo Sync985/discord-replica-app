@@ -11,7 +11,9 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
   const [showCreate, setShowCreate]   = useState(false)
   const [showJoin, setShowJoin]       = useState(false)
   const [serverName, setServerName]   = useState('')
-  const [joinID, setJoinID]           = useState('')
+  const [joinName, setJoinName]       = useState('')
+  const [joinResults, setJoinResults] = useState(null)
+  const [isSearching, setIsSearching] = useState(false)
   const [error, setError]             = useState('')
 
   async function loadServers() {
@@ -37,16 +39,30 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
     } catch (err) { setError(err.message) }
   }
 
-  async function joinServer() {
-    const id = joinID.trim()
-    if (!id) return
+  async function searchServers() {
+    const name = joinName.trim()
+    if (!name) return
+    setError('')
+    setJoinResults(null)
+    setIsSearching(true)
+    try {
+      setJoinResults(await serverApi.search(name))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setIsSearching(false)
+    }
+  }
+
+  async function joinServer(serverID) {
     setError('')
     try {
-      await serverApi.join(id)
+      await serverApi.join(serverID)
       await loadServers()
       setShowJoin(false)
-      setJoinID('')
-      onSelectServer(id)
+      setJoinName('')
+      setJoinResults(null)
+      onSelectServer(serverID)
     } catch (err) { setError(err.message) }
   }
 
@@ -110,20 +126,42 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
 
       {/* Join Server Modal */}
       {showJoin && (
-        <Modal title="Join a Server" desc="Enter a server ID to join an existing server." onClose={() => { setShowJoin(false); setError('') }}>
+        <Modal title="Join a Server" desc="Search by server name, then choose a match to join." onClose={() => { setShowJoin(false); setError(''); setJoinResults(null) }}>
           {error && <div className="error-msg">{error}</div>}
-          <label>Server ID</label>
+          <label>Server Name</label>
           <input
-            value={joinID}
-            onChange={e => setJoinID(e.target.value)}
-            placeholder="cm1abc123..."
-            onKeyDown={e => e.key === 'Enter' && joinServer()}
+            value={joinName}
+            onChange={e => { setJoinName(e.target.value); setJoinResults(null) }}
+            placeholder="Search server names"
+            onKeyDown={e => e.key === 'Enter' && searchServers()}
             autoFocus
           />
           <div className="modal-actions">
-            <button className="btn-ghost" onClick={() => { setShowJoin(false); setError('') }}>Cancel</button>
-            <button className="btn-confirm" onClick={joinServer}>Join</button>
+            <button className="btn-ghost" onClick={() => { setShowJoin(false); setError(''); setJoinResults(null) }}>Cancel</button>
+            <button className="btn-confirm" onClick={searchServers} disabled={isSearching || !joinName.trim()}>
+              {isSearching ? 'Searching...' : 'Search'}
+            </button>
           </div>
+          {joinResults && (
+            <div className="server-search-results">
+              {joinResults.length ? joinResults.map(server => {
+                const isJoined = servers.some(joinedServer => joinedServer.serverID === server.serverID)
+                return (
+                  <div className="server-search-result" key={server.serverID}>
+                    <Avatar name={server.serverName} size={36} />
+                    <span>{server.serverName}</span>
+                    <button
+                      className="btn-confirm"
+                      onClick={() => joinServer(server.serverID)}
+                      disabled={isJoined}
+                    >
+                      {isJoined ? 'Joined' : 'Join'}
+                    </button>
+                  </div>
+                )
+              }) : <p className="server-search-empty">No servers found with that name.</p>}
+            </div>
+          )}
         </Modal>
       )}
     </div>

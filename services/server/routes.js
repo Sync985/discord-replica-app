@@ -7,7 +7,8 @@ import {
   getServer,
   joinServer,
   listMembers,
-  listServers,
+  listServersByUser,
+  searchServersByName,
   removeMember,
   updateServer,
 } from "./service.js";
@@ -16,8 +17,13 @@ const router = Router();
 router.serviceName = "Server";
 // router.use(requireAuth);
 
-router.get("/servers", async (req, res) => {
-  res.json(await listServers());
+router.get("/servers", requireAuth, async (req, res) => {
+  res.json(await listServersByUser(req.auth.email));
+});
+
+router.get("/servers/search", requireAuth, async (req, res) => {
+  requireFields(req.query, ["name"]);
+  res.json(await searchServersByName(req.query.name));
 });
 
 router.post("/servers", requireAuth, async (req, res) => {
@@ -45,11 +51,8 @@ router.get("/servers/:serverID/members", requireAuth, async (req, res) => {
 });
 
 router.post("/servers/:serverID/members", requireAuth, async (req, res) => {
-  // if (req.body.nickName !== undefined && typeof req.body.nickName !== "string") {
-  //   throw new HttpError(400, "nickName must be a string.");
-  // }
   res.status(201).json(
-    await joinServer(req.params.serverID, req.auth.email, req.body.nickName?.trim() ?? ""),
+    await joinServer(req.params.serverID, req.auth.email),
   );
 });
 

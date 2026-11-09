@@ -748,6 +748,42 @@ input, textarea {
 
 .btn-confirm:hover { background: var(--accent-hover); }
 
+.server-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 16px;
+}
+
+.server-search-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 4px;
+  color: var(--text-primary);
+}
+
+.server-search-result span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.server-search-result button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.server-search-empty {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
 /* ─── Welcome Screen ─────────────────────────────────────────────────── */
 .welcome-screen {
   flex: 1;

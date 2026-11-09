@@ -3,9 +3,28 @@ import { HttpError } from "../common/http.js";
 import { ServerRelations } from "../mongo/models.js";
 import { Prisma, PrismaClient } from "@prisma/client";
 
-export async function listServers() {
+export async function listServersByUser(email) {
+  const memberships = await ServerRelations.find(
+    { "members.email": email },
+    { serverID: 1, _id: 0 },
+  ).lean();
+  const serverIDs = memberships.map(({ serverID }) => serverID);
+
+  if (!serverIDs.length) {
+    return [];
+  }
+
   return prisma.server.findMany({
+    where: { serverID: { in: serverIDs } },
     include: { roles: true, channels: true },
+    orderBy: { serverName: "asc" },
+  });
+}
+
+export async function searchServersByName(name) {
+  return prisma.server.findMany({
+    where: { serverName: { contains: name.trim() } },
+    select: { serverID: true, serverName: true },
     orderBy: { serverName: "asc" },
   });
 }
@@ -77,18 +96,22 @@ export async function listMembers(serverID) {
   return relations.members;
 }
 
-export async function joinServer(serverID, email, nickName) {
+export async function joinServer(serverID, email) {
   const [server, account] = await Promise.all([
     prisma.server.findUnique({ where: { serverID }, select: { serverID: true } }),
-    prisma.userAccount.findUnique({ where: { email }, select: { email: true } }),
+    prisma.userAccount.findUnique({
+      where: { email },
+      select: { email: true, discordName: true },
+    }),
   ]);
   if (!server || !account) {
     throw new HttpError(404, !server ? "Server not found." : "User account not found.");
   }
+  const memberNickName = account.discordName.trim();
 
   const result = await ServerRelations.updateOne(
     { serverID, members: { $not: { $elemMatch: { email } } } },
-    { $push: { members: { email, nickName, isCreator: false } } },
+    { $push: { members: { email, nickName: memberNickName, isCreator: false } } },
   );
   if (!result.matchedCount) {
     const relations = await ServerRelations.findOne({ serverID }).lean();

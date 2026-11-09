@@ -48,12 +48,13 @@ export const userApi = {
 // Server
 export const serverApi = {
   list:          ()               => request('server', 'GET',    '/servers'),
+  search:        (name)           => request('server', 'GET',    `/servers/search?${new URLSearchParams({ name })}`),
   get:           (id)             => request('server', 'GET',    `/servers/${id}`),
   create:        (data)           => request('server', 'POST',   '/servers', data),
   update:        (id, data)       => request('server', 'PATCH',  `/servers/${id}`, data),
   delete:        (id)             => request('server', 'DELETE', `/servers/${id}`),
   listMembers:   (id)             => request('server', 'GET',    `/servers/${id}/members`),
-  join:          (id, data)       => request('server', 'POST',   `/servers/${id}/members`, data ?? {}),
+  join:          (id)       => request('server', 'POST',   `/servers/${id}/members`),
   leave:         (id)             => request('server', 'DELETE', `/servers/${id}/members/me`),
   kickMember:    (id, email)      => request('server', 'DELETE', `/servers/${id}/members/${encodeURIComponent(email)}`),
 }
