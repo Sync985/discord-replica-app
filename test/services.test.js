@@ -19,6 +19,8 @@ import {
   listServersByUser,
   searchServersByName,
 } from "../services/server/service.js";
+import { createChannel, updateChannel } from "../services/channel/service.js";
+import { attachChannelSocketHandlers } from "../services/channel/socket.js";
 import { sendMessageProducer } from "../services/kafka/producer.js";
 import { relaySocketEvent } from "../services/kafka/socket-consumer.js";
 
@@ -108,6 +110,131 @@ test("Kafka lifecycle events are relayed to the correct Socket.IO rooms", () => 
       event: channelEvent,
     },
   ]);
+});
+
+test("voice signaling requires a valid voice-room participant", async () => {
+  const handlers = new Map();
+  let connectHandler;
+  const socket = {
+    id: "socket-1",
+    data: { auth: { email: "alice@example.com" } },
+    on: (event, handler) => handlers.set(event, handler),
+    join: async () => {},
+    leave: async () => {},
+    to: () => ({ emit: () => {} }),
+  };
+  const io = {
+    on: (event, handler) => {
+      if (event === "connection") connectHandler = handler;
+    },
+    to: () => ({ emit: () => {} }),
+  };
+
+  attachChannelSocketHandlers(io);
+  connectHandler(socket);
+
+  const invalidJoin = await new Promise(resolve => {
+    handlers.get("voice:join")({ type: "server", id: "server-1" }, resolve);
+  });
+  const invalidSignal = await new Promise(resolve => {
+    handlers.get("voice:signal")({
+      to: "socket-2",
+      signal: { type: "offer", sdp: "not-authorized" },
+    }, resolve);
+  });
+
+  assert.equal(invalidJoin.ok, false);
+  assert.equal(invalidSignal.ok, false);
+});
+
+test("authorized voice participants can join and exchange peer signaling", async () => {
+  const originalChannelFindUnique = prisma.channel.findUnique;
+  const originalRelationsFindOne = ServerRelations.findOne;
+  const emissions = [];
+  let connectHandler;
+  const io = {
+    on: (event, handler) => {
+      if (event === "connection") connectHandler = handler;
+    },
+    to: (room) => ({
+      emit: (event, payload) => emissions.push({ room, event, payload }),
+    }),
+  };
+  const makeSocket = (id, email) => {
+    const handlers = new Map();
+    return {
+      id,
+      data: { auth: { email, discordName: email.split("@")[0] } },
+      handlers,
+      on: (event, handler) => handlers.set(event, handler),
+      join: async () => {},
+      leave: async () => {},
+      to: room => ({
+        emit: (event, payload) => emissions.push({ room, event, payload }),
+      }),
+    };
+  };
+  const alice = makeSocket("voice-alice", "alice@example.com");
+  const bob = makeSocket("voice-bob", "bob@example.com");
+
+  prisma.channel.findUnique = async () => ({
+    channelID: "voice-channel",
+    serverID: "voice-server",
+    channelType: "voice",
+  });
+  ServerRelations.findOne = () => ({
+    lean: async () => ({
+      members: [
+        { email: "alice@example.com", isCreator: true },
+        { email: "bob@example.com", isCreator: false },
+      ],
+      channels: [{ channelID: "voice-channel" }],
+    }),
+  });
+
+  try {
+    attachChannelSocketHandlers(io);
+    connectHandler(alice);
+    connectHandler(bob);
+
+    const aliceJoin = await new Promise(resolve => {
+      alice.handlers.get("voice:join")({ type: "channel", id: "voice-channel" }, resolve);
+    });
+    const bobJoin = await new Promise(resolve => {
+      bob.handlers.get("voice:join")({ type: "channel", id: "voice-channel" }, resolve);
+    });
+    const signalResult = await new Promise(resolve => {
+      alice.handlers.get("voice:signal")({
+        to: "voice-bob",
+        signal: { type: "offer", sdp: "test-sdp" },
+      }, resolve);
+    });
+
+    assert.equal(aliceJoin.ok, true);
+    assert.deepEqual(bobJoin.participants.map(participant => participant.socketID), ["voice-alice"]);
+    assert.equal(signalResult.ok, true);
+    assert.ok(emissions.some(item => (
+      item.room === "voice-bob" &&
+      item.event === "voice:signal" &&
+      item.payload.from === "voice-alice"
+    )));
+  } finally {
+    alice.handlers.get("voice:leave")();
+    bob.handlers.get("voice:leave")();
+    prisma.channel.findUnique = originalChannelFindUnique;
+    ServerRelations.findOne = originalRelationsFindOne;
+  }
+});
+
+test("channel creation and updates only accept text and voice types", async () => {
+  await assert.rejects(
+    createChannel({ channelType: "announcement" }),
+    error => error.status === 400,
+  );
+  await assert.rejects(
+    updateChannel("channel-1", { channelType: "announcement" }),
+    error => error.status === 400,
+  );
 });
 
 test("auth API responds to health, rejects missing tokens, and accepts signed tokens", async (t) => {
