@@ -64,7 +64,7 @@ export function requireAuth(req, res, next) {
 }
 
 
-export function createApp(router, { socketIo = false } = {}) {
+export function createApp(router, { socketIo = false, jsonLimit = "1mb" } = {}) {
   const app = express();
   const server = http.createServer(app);
   const allowedOrigins = (process.env.CLIENT_ORIGINS ?? process.env.CLIENT_ORIGIN ?? "")
@@ -109,7 +109,7 @@ export function createApp(router, { socketIo = false } = {}) {
   }
 
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({ limit: jsonLimit }));
   app.get("/health", (req, res) => res.json({ status: "ok" }));
 
   app.locals.io = io;
@@ -136,7 +136,7 @@ export function createApp(router, { socketIo = false } = {}) {
       return res.status(400).json({ error: "Request body must contain valid JSON." });
     }
     if (error?.type === "entity.too.large") {
-      return res.status(413).json({ error: "Request body exceeds the 1 MB limit." });
+      return res.status(413).json({ error: "Request body exceeds the allowed size." });
     }
 
     console.error(`${req.method} ${req.originalUrl} failed:`, error);

@@ -8,6 +8,7 @@ export async function startService({
   port,
   mongo,
   socketIo = false,
+  jsonLimit = "1mb",
   initialize,
   configureServer,
 }) {
@@ -45,7 +46,7 @@ export async function startService({
         serviceContext = initialized.context;
       }
     }
-    server = createApp(router, { socketIo, });
+    server = createApp(router, { socketIo, jsonLimit });
     if (configureServer) {
       stopServer = await configureServer(server, serviceContext);
     }

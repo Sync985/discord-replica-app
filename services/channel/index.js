@@ -19,6 +19,7 @@ startService({
   port: Number(process.env.PORT_CHANNEL ?? 3003),
   mongo: true,
   socketIo: true,
+  jsonLimit: "12mb",
   initialize: async () => {
     const brokers = normalizeBrokers(process.env.KAFKA_BROKERS ?? "");
     const producer = new KafkaProducer("channel-service", brokers).createProducer();

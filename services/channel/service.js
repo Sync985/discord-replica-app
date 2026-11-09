@@ -15,6 +15,54 @@ const [LIMIT, OFFSET] = [50, 0]
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
+const MAX_ATTACHMENT_COUNT = 10;
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+
+function normalizeAttachments(attachments = []) {
+  if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENT_COUNT) {
+    throw new HttpError(400, `A message can include up to ${MAX_ATTACHMENT_COUNT} attachments.`);
+  }
+
+  let totalBytes = 0;
+  return attachments.map((attachment) => {
+    const { name, type, size, data, path } = attachment ?? {};
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.length > 255 ||
+      typeof type !== "string" ||
+      type.length > 127 ||
+      !Number.isInteger(size) ||
+      size < 1 ||
+      typeof data !== "string" ||
+      (typeof path !== "undefined" && (typeof path !== "string" || path.length > 1024))
+    ) {
+      throw new HttpError(400, "An attachment has invalid metadata.");
+    }
+
+    const match = data.match(/^data:([a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/i);
+    if (!match || match[1].toLowerCase() !== (type || "application/octet-stream").toLowerCase()) {
+      throw new HttpError(400, "An attachment has invalid file data.");
+    }
+    const bytes = Buffer.from(match[2], "base64");
+    if (bytes.length !== size) {
+      throw new HttpError(400, "An attachment size does not match its file data.");
+    }
+
+    totalBytes += size;
+    if (totalBytes > MAX_ATTACHMENT_BYTES) {
+      throw new HttpError(413, "Attachments cannot exceed 8 MB in total.");
+    }
+
+    return {
+      name: name.trim(),
+      type: type || "application/octet-stream",
+      size,
+      data,
+      ...(path ? { path } : {}),
+    };
+  });
+}
 
 function messageRoom(message) {
   return message.conversationID
@@ -25,6 +73,9 @@ function messageRoom(message) {
 async function enqueueMessageEvent(session, eventType, message) {
   const eventID = randomUUID();
   const plainMessage = message.toObject();
+  if (plainMessage.attachments?.length) {
+    plainMessage.attachments = plainMessage.attachments.map(({ data, ...attachment }) => attachment);
+  }
   await OutboxEvent.create(
     [{
       eventID,
@@ -189,9 +240,10 @@ export async function listMessages(channelID, email, query) {
   return { items, total, limit, offset };
 }
 
-export async function createChannelMessage(channelID, email, content) {
+export async function createChannelMessage(channelID, email, content, attachments = []) {
   const channel = await getChannel(channelID);
   await assertChannelAccess(channel, email);
+  const normalizedAttachments = normalizeAttachments(attachments);
   const session = await mongoose.startSession();
   let message;
   try {
@@ -202,6 +254,7 @@ export async function createChannelMessage(channelID, email, content) {
           channelID,
           authorEmail: email,
           content: content.trim(),
+          attachments: normalizedAttachments,
         }],
         { session },
       );
@@ -351,14 +404,20 @@ export async function listConversationMessages(conversationID, email) {
   return { items, total, limit, offset };
 }
 
-export async function createDirectMessage(conversationID, email, content) {
+export async function createDirectMessage(conversationID, email, content, attachments = []) {
+  const normalizedAttachments = normalizeAttachments(attachments);
   const session = await mongoose.startSession();
   let message;
   try {
     await session.withTransaction(async () => {
       const conversation = await requireConversationMember(conversationID, email, session);
       const [createdMessage] = await Message.create(
-        [{ conversationID, authorEmail: email, content: content.trim() }],
+        [{
+          conversationID,
+          authorEmail: email,
+          content: content.trim(),
+          attachments: normalizedAttachments,
+        }],
         { session },
       );
       await enqueueMessageEvent(session, "message.sent", createdMessage);

@@ -23,6 +23,15 @@ const router = Router();
 router.serviceName = "Channel";
 // router.use(requireAuth);
 
+function requireMessageBody(body) {
+  if (typeof body?.content !== "string") {
+    throw new HttpError(400, "content must be a string.");
+  }
+  if (!body.content.trim() && (!Array.isArray(body.attachments) || !body.attachments.length)) {
+    throw new HttpError(400, "A message must contain text or at least one attachment.");
+  }
+}
+
 router.get("/servers/:serverID/channels", requireAuth, async (req, res) => {
   await requireServerMember(req.params.serverID, req.auth.email);
   res.json(await listChannels(req.params.serverID));
@@ -91,9 +100,14 @@ router.get("/channels/:channelID/messages", requireAuth, async (req, res) => {
 });
 
 router.post("/channels/:channelID/messages", requireAuth, async (req, res) => {
-  requireFields(req.body, ["content"]);
+  requireMessageBody(req.body);
   res.status(201).json(
-    await createChannelMessage(req.params.channelID, req.auth.email, req.body.content),
+    await createChannelMessage(
+      req.params.channelID,
+      req.auth.email,
+      req.body.content,
+      req.body.attachments,
+    ),
   );
 });
 
@@ -143,9 +157,14 @@ router.get("/conversations/:conversationID/messages", requireAuth, async (req, r
 });
 
 router.post("/conversations/:conversationID/messages", requireAuth, async (req, res) => {
-  requireFields(req.body, ["content"]);
+  requireMessageBody(req.body);
   res.status(201).json(
-    await createDirectMessage(req.params.conversationID, req.auth.email, req.body.content),
+    await createDirectMessage(
+      req.params.conversationID,
+      req.auth.email,
+      req.body.content,
+      req.body.attachments,
+    ),
   );
 });
 
