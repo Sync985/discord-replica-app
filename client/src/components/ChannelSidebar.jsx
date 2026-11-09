@@ -10,10 +10,11 @@ export default function ChannelSidebar({
   isCreator,
   selectedTarget,
   onSelect,
+  onServerInvalidated,
   onLeave,
   onDeleteServer,
 }) {
-  const { user } = useAuth()
+  const { user, socket } = useAuth()
   const [channels, setChannels]             = useState([])
   const [conversations, setConversations]   = useState([])
   const [showCreateCh, setShowCreateCh]     = useState(false)
@@ -37,6 +38,53 @@ export default function ChannelSidebar({
     loadChannels()
   }, [serverID])
 
+  useEffect(() => {
+    if (!socket || !serverID) return
+    const room = { type: 'server', id: serverID }
+    const refreshChannels = () => {
+      channelApi.listForServer(serverID).then(setChannels).catch(() => setChannels([]))
+    }
+    const joinServerRoom = () => {
+      socket.emit('room:join', room, response => {
+        if (!response?.ok) {
+          console.error('Unable to join Socket.IO server room:', response?.error)
+          return
+        }
+        refreshChannels()
+      })
+    }
+    const handleChannelEvent = event => {
+      if (event.serverID !== serverID) return
+      if (event.eventType === 'channel.created' && event.channel) {
+        setChannels(previous => previous.some(channel => channel.channelID === event.channel.channelID)
+          ? previous
+          : [...previous, event.channel])
+      } else if (event.eventType === 'channel.deleted') {
+        setChannels(previous => previous.filter(channel => channel.channelID !== event.channelID))
+        if (selectedTarget?.id === event.channelID) onSelect(null)
+      }
+    }
+    const handleServerEvent = event => {
+      if (event.serverID !== serverID) return
+      if (
+        event.eventType === 'server.deleted' ||
+        (event.eventType === 'server.member-left' && event.targetEmail === user?.email)
+      ) {
+        onServerInvalidated(null)
+      }
+    }
+    socket.on('connect', joinServerRoom)
+    socket.on('channel:event', handleChannelEvent)
+    socket.on('server:event', handleServerEvent)
+    if (socket.connected) joinServerRoom()
+    return () => {
+      socket.off('connect', joinServerRoom)
+      socket.off('channel:event', handleChannelEvent)
+      socket.off('server:event', handleServerEvent)
+      if (socket.connected) socket.emit('room:leave', room)
+    }
+  }, [socket, serverID, selectedTarget?.id, onSelect, onServerInvalidated, user?.email])
+
   // If in DM mode (no server selected), poll conversations
   useEffect(() => {
     if (serverID) return
@@ -48,10 +96,21 @@ export default function ChannelSidebar({
     try {
       setError('')
       const ch = await channelApi.create({ ...chForm, serverID })
-      setChannels(prev => [...prev, ch])
+      setChannels(prev => prev.some(channel => channel.channelID === ch.channelID)
+        ? prev
+        : [...prev, ch])
       setShowCreateCh(false)
       setChForm({ channelName: '', channelType: 'text' })
     } catch (err) { setError(err.message) }
+  }
+
+  async function deleteChannel(channel) {
+    if (!confirm(`Delete #${channel.channelName}? This cannot be undone.`)) return
+    try {
+      await channelApi.delete(channel.channelID)
+    } catch (err) {
+      alert(err.message)
+    }
   }
 
   async function startDM() {
@@ -142,9 +201,23 @@ export default function ChannelSidebar({
               onClick={() => onSelect({ type: 'channel', id: ch.channelID, name: ch.channelName })}
             >
               <span className="ch-prefix">#</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {ch.channelName}
               </span>
+              {isCreator && (
+                <button
+                  type="button"
+                  title={`Delete ${ch.channelName}`}
+                  aria-label={`Delete ${ch.channelName}`}
+                  onClick={event => {
+                    event.stopPropagation()
+                    deleteChannel(ch)
+                  }}
+                  style={{ color: 'var(--danger)', padding: '0 4px' }}
+                >
+                  ×
+                </button>
+              )}
             </div>
           )
         })}

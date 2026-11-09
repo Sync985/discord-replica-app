@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { serverApi } from '../api.js'
+import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
 export default function MemberList({ serverID, isCreator }) {
+  const { socket } = useAuth()
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(false)
 
@@ -14,6 +16,17 @@ export default function MemberList({ serverID, isCreator }) {
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [serverID])
+
+  useEffect(() => {
+    if (!socket || !serverID) return
+    const refreshMembers = event => {
+      if (event.serverID === serverID && event.eventType === 'server.member-left') {
+        serverApi.listMembers(serverID).then(setMembers).catch(() => {})
+      }
+    }
+    socket.on('server:event', refreshMembers)
+    return () => socket.off('server:event', refreshMembers)
+  }, [socket, serverID])
 
   if (!serverID) return null
 

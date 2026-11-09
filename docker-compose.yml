@@ -157,6 +157,7 @@ services:
       - DB_PASS=${DB_PASS}
       - DB_NAME=${DB_NAME}
       - DATABASE_URL=mysql://${DB_USER}:${DB_PASS}@db_mysql:3306/${DB_NAME}
+      - KAFKA_BROKERS=kafka-image:9093
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -168,6 +169,8 @@ services:
         condition: service_healthy
       mongo:
         condition: service_healthy
+      kafka-admin:
+        condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
   migrate:

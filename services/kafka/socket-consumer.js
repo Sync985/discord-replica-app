@@ -1,5 +1,52 @@
 import { Kafka } from "kafkajs";
-import { messageSentTopic } from "./topics.js";
+import {
+  addChannelTopic,
+  addServerTopic,
+  deleteChannelTopic,
+  deleteServerTopic,
+  messageSentTopic,
+  serverDeleteMemberTopic,
+} from "./topics.js";
+
+const socketTopics = [
+  messageSentTopic,
+  addChannelTopic,
+  deleteChannelTopic,
+  addServerTopic,
+  deleteServerTopic,
+  serverDeleteMemberTopic,
+];
+
+export function relaySocketEvent(io, event) {
+  const room = event.room ?? (
+    event.message?.conversationID
+      ? { type: "dm", id: event.message.conversationID.toString() }
+      : event.message?.channelID
+        ? { type: "channel", id: event.message.channelID }
+        : null
+  );
+  if (
+    typeof room?.type !== "string" ||
+    typeof room.id !== "string" ||
+    typeof event.eventType !== "string"
+  ) {
+    return;
+  }
+
+  const eventName = event.eventType.startsWith("channel.")
+    ? "channel:event"
+    : event.eventType.startsWith("server.")
+      ? "server:event"
+      : "message:event";
+  const targetRooms = [`${room.type}:${room.id}`];
+  if (Array.isArray(event.memberEmails)) {
+    targetRooms.push(...event.memberEmails.map((email) => `user:${email}`));
+  }
+  if (typeof event.targetEmail === "string") {
+    targetRooms.push(`user:${event.targetEmail}`);
+  }
+  io.to(targetRooms).emit(eventName, event);
+}
 
 export function startMessageEventConsumer(io, brokers) {
   const kafka = new Kafka({ clientId: "channel-socket-gateway", brokers });
@@ -17,21 +64,7 @@ export function startMessageEventConsumer(io, brokers) {
 
     try {
       const event = JSON.parse(message.value.toString());
-      const room = event.room ?? (
-        event.message?.conversationID
-          ? { type: "dm", id: event.message.conversationID.toString() }
-          : event.message?.channelID
-            ? { type: "channel", id: event.message.channelID }
-            : null
-      );
-      if (
-        typeof room?.type === "string" &&
-        typeof room.id === "string" &&
-        event.eventType &&
-        event.message
-      ) {
-        io.to(`${room.type}:${room.id}`).emit("message:event", event);
-      }
+      relaySocketEvent(io, event);
     } catch (error) {
       console.error("Kafka message event could not be decoded:", error);
     }
@@ -44,7 +77,10 @@ export function startMessageEventConsumer(io, brokers) {
       disconnectPromise = undefined;
       try {
         await consumer.connect();
-        await consumer.subscribe({ topic: messageSentTopic, fromBeginning: false });
+        await consumer.subscribe({
+          topics: socketTopics,
+          fromBeginning: false,
+        });
         const stoppedOrCrashed = new Promise((resolve) => {
           resolveConsumerWait = resolve;
           consumer.on(consumer.events.CRASH, ({ payload }) => {

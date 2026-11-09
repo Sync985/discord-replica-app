@@ -59,6 +59,7 @@ export default function MainApp() {
         isCreator={isCreator}
         selectedTarget={selectedTarget}
         onSelect={setSelectedTarget}
+        onServerInvalidated={setSelectedServerID}
         onLeave={leaveServer}
         onDeleteServer={deleteServer}
       />

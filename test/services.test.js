@@ -20,6 +20,7 @@ import {
   searchServersByName,
 } from "../services/server/service.js";
 import { sendMessageProducer } from "../services/kafka/producer.js";
+import { relaySocketEvent } from "../services/kafka/socket-consumer.js";
 
 if (!process.env.JWT_SECRET) {
   process.env.JWT_SECRET = crypto.randomBytes(48).toString("base64url");
@@ -66,6 +67,47 @@ test("Kafka outbox events are serialized with a stable Kafka key", async () => {
     ],
   });
   assert.equal(OutboxEvent.schema.path("status").defaultValue, "pending");
+});
+
+test("Kafka lifecycle events are relayed to the correct Socket.IO rooms", () => {
+  const emissions = [];
+  const io = {
+    to: (rooms) => ({
+      emit: (eventName, event) => emissions.push({ rooms, eventName, event }),
+    }),
+  };
+  const serverEvent = {
+    eventID: "event-1",
+    eventType: "server.deleted",
+    room: { type: "server", id: "server-1" },
+    memberEmails: ["alice@example.com", "bob@example.com"],
+  };
+  const channelEvent = {
+    eventID: "event-2",
+    eventType: "channel.created",
+    room: { type: "server", id: "server-1" },
+    serverID: "server-1",
+  };
+
+  relaySocketEvent(io, serverEvent);
+  relaySocketEvent(io, channelEvent);
+
+  assert.deepEqual(emissions, [
+    {
+      rooms: [
+        "server:server-1",
+        "user:alice@example.com",
+        "user:bob@example.com",
+      ],
+      eventName: "server:event",
+      event: serverEvent,
+    },
+    {
+      rooms: ["server:server-1"],
+      eventName: "channel:event",
+      event: channelEvent,
+    },
+  ]);
 });
 
 test("auth API responds to health, rejects missing tokens, and accepts signed tokens", async (t) => {

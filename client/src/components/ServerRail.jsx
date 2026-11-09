@@ -6,7 +6,7 @@ import Modal from './Modal.jsx'
 import { avatarColor, initials } from '../utils.js'
 
 export default function ServerRail({ selectedServerID, onSelectServer, onSelectDM }) {
-  const { user } = useAuth()
+  const { user, socket } = useAuth()
   const [servers, setServers]         = useState([])
   const [showCreate, setShowCreate]   = useState(false)
   const [showJoin, setShowJoin]       = useState(false)
@@ -24,6 +24,13 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
   }
 
   useEffect(() => { loadServers() }, [])
+
+  useEffect(() => {
+    if (!socket) return
+    const refreshServers = () => { void loadServers() }
+    socket.on('server:event', refreshServers)
+    return () => socket.off('server:event', refreshServers)
+  }, [socket])
 
   async function createServer() {
     const name = serverName.trim()

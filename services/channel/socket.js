@@ -4,6 +4,7 @@ import {
   getChannel,
   requireConversationMember,
 } from "./service.js";
+import { requireServerMember } from "../common/domain.js";
 
 function roomName(type, id) {
   return `${type}:${id}`;
@@ -11,11 +12,13 @@ function roomName(type, id) {
 
 export function attachChannelSocketHandlers(io) {
   io.on("connection", (socket) => {
+    void socket.join(`user:${socket.data.auth.email}`);
+
     socket.on("room:join", async (request, acknowledge) => {
       const reply = typeof acknowledge === "function" ? acknowledge : () => {};
       if (
         !request ||
-        !["channel", "dm"].includes(request.type) ||
+        !["channel", "dm", "server"].includes(request.type) ||
         typeof request.id !== "string" ||
         !request.id.trim()
       ) {
@@ -27,8 +30,10 @@ export function attachChannelSocketHandlers(io) {
         if (request.type === "channel") {
           const channel = await getChannel(request.id);
           await assertChannelAccess(channel, socket.data.auth.email);
-        } else {
+        } else if (request.type === "dm") {
           await requireConversationMember(request.id, socket.data.auth.email);
+        } else {
+          await requireServerMember(request.id, socket.data.auth.email);
         }
         await socket.join(roomName(request.type, request.id));
         reply({ ok: true });
@@ -45,7 +50,7 @@ export function attachChannelSocketHandlers(io) {
     socket.on("room:leave", (request) => {
       if (
         request &&
-        ["channel", "dm"].includes(request.type) &&
+        ["channel", "dm", "server"].includes(request.type) &&
         typeof request.id === "string"
       ) {
         void socket.leave(roomName(request.type, request.id));

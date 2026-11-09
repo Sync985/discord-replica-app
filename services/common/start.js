@@ -32,15 +32,22 @@ export async function startService({
 
   let stopServices;
   let stopServer;
+  let serviceContext;
   let server;
 
   try {
     if (initialize) {
-      stopServices = await initialize();
+      const initialized = await initialize();
+      if (typeof initialized === "function") {
+        stopServices = initialized;
+      } else if (initialized) {
+        stopServices = initialized.stop;
+        serviceContext = initialized.context;
+      }
     }
     server = createApp(router, { socketIo, });
     if (configureServer) {
-      stopServer = await configureServer(server);
+      stopServer = await configureServer(server, serviceContext);
     }
     server.listen(port, "0.0.0.0", () => {
       console.log(`${router.serviceName} service listening on port ${port}`);

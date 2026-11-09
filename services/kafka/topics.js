@@ -1,4 +1,9 @@
 export const messageSentTopic = "message-sent";
+export const addServerTopic = "add-server";
+export const deleteServerTopic = "delete-server";
+export const serverDeleteMemberTopic = "server-delete-member";
+export const addChannelTopic = "add-channel";
+export const deleteChannelTopic = "delete-channel";
 
 export const messageTopics = [
     {
@@ -36,10 +41,10 @@ export const channelTopics = [
         topic: "channel-delete-member"
     },
     {
-        topic: "add-channel"
+        topic: addChannelTopic
     },
     {
-        topic: "delete-channel"
+        topic: deleteChannelTopic
     },
 ]
 export const serverTopics = [
@@ -53,10 +58,10 @@ export const serverTopics = [
         topic: "server-delete-member"
     },
     {
-        topic: "add-server"
+        topic: addServerTopic
     },
     {
-        topic: "delete-server"
+        topic: deleteServerTopic
     },
 ]
 export const roleTopics = [

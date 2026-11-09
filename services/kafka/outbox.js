@@ -55,10 +55,10 @@ async function publishEvent(event, producer) {
   }
 }
 
-export function startOutboxPublisher(producer) {
+export function startOutboxPublisher(producer, { initiallyConnected = false } = {}) {
   let stopped = false;
   let processing = false;
-  let connected = false;
+  let connected = initiallyConnected;
   const producerEvents = producer.events;
   producer.on(producerEvents.CONNECT, () => {
     connected = true;

@@ -31,7 +31,13 @@ router.get("/servers/:serverID/channels", requireAuth, async (req, res) => {
 router.post("/channels", requireAuth, async (req, res) => {
   requireFields(req.body, ["serverID", "channelName", "channelType"]);
   await requireServerCreator(req.body.serverID, req.auth.email);
-  res.status(201).json(await createChannel(req.body));
+  const channel = await createChannel(req.body);
+  await req.app.locals.publishChannelEvent("channel.created", {
+    room: { type: "server", id: channel.serverID },
+    serverID: channel.serverID,
+    channel,
+  });
+  res.status(201).json(channel);
 });
 
 router.get("/channels/:channelID", requireAuth, async (req, res) => {
@@ -49,7 +55,13 @@ router.patch("/channels/:channelID", requireAuth, async (req, res) => {
 router.delete("/channels/:channelID", requireAuth, async (req, res) => {
   const channel = await getChannel(req.params.channelID);
   await requireServerCreator(channel.serverID, req.auth.email);
-  res.json(await deleteChannel(req.params.channelID));
+  const deleted = await deleteChannel(req.params.channelID);
+  await req.app.locals.publishChannelEvent("channel.deleted", {
+    room: { type: "server", id: channel.serverID },
+    serverID: channel.serverID,
+    channelID: channel.channelID,
+  });
+  res.json(deleted);
 });
 
 router.put("/channels/:channelID/authorized-members/:email", requireAuth, async (req, res) => {

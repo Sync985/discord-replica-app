@@ -12,6 +12,11 @@ import {
   removeMember,
   updateServer,
 } from "./service.js";
+import {
+  addServerTopic,
+  deleteServerTopic,
+  serverDeleteMemberTopic,
+} from "../kafka/topics.js";
 
 const router = Router();
 router.serviceName = "Server";
@@ -28,7 +33,18 @@ router.get("/servers/search", requireAuth, async (req, res) => {
 
 router.post("/servers", requireAuth, async (req, res) => {
   requireFields(req.body, ["serverName"]);
-  res.status(201).json(await createServer(req.body, req.auth));
+  const server = await createServer(req.body, req.auth);
+  await req.app.locals.publishServerEvent(
+    addServerTopic,
+    "server.created",
+    {
+      room: { type: "user", id: req.auth.email },
+      serverID: server.serverID,
+      server,
+    },
+    server.serverID,
+  );
+  res.status(201).json(server);
 });
 
 router.get("/servers/:serverID", async (req, res) => {
@@ -42,7 +58,19 @@ router.patch("/servers/:serverID", requireAuth, async (req, res) => {
 
 router.delete("/servers/:serverID", requireAuth, async (req, res) => {
   await requireServerCreator(req.params.serverID, req.auth.email);
-  res.json(await deleteServer(req.params.serverID));
+  const memberEmails = (await listMembers(req.params.serverID)).map((member) => member.email);
+  const server = await deleteServer(req.params.serverID);
+  await req.app.locals.publishServerEvent(
+    deleteServerTopic,
+    "server.deleted",
+    {
+      room: { type: "server", id: req.params.serverID },
+      serverID: req.params.serverID,
+      memberEmails,
+    },
+    req.params.serverID,
+  );
+  res.json(server);
 });
 
 router.get("/servers/:serverID/members", requireAuth, async (req, res) => {
@@ -57,12 +85,34 @@ router.post("/servers/:serverID/members", requireAuth, async (req, res) => {
 });
 
 router.delete("/servers/:serverID/members/me", requireAuth, async (req, res) => {
-  res.json(await removeMember(req.params.serverID, req.auth.email));
+  const result = await removeMember(req.params.serverID, req.auth.email);
+  await req.app.locals.publishServerEvent(
+    serverDeleteMemberTopic,
+    "server.member-left",
+    {
+      room: { type: "server", id: result.serverID },
+      ...result,
+      targetEmail: req.auth.email,
+    },
+    result.serverID,
+  );
+  res.json(result);
 });
 
 router.delete("/servers/:serverID/members/:email", requireAuth, async (req, res) => {
   await requireServerCreator(req.params.serverID, req.auth.email);
-  res.json(await removeMember(req.params.serverID, req.params.email.toLowerCase()));
+  const result = await removeMember(req.params.serverID, req.params.email.toLowerCase());
+  await req.app.locals.publishServerEvent(
+    serverDeleteMemberTopic,
+    "server.member-left",
+    {
+      room: { type: "server", id: result.serverID },
+      ...result,
+      targetEmail: result.email,
+    },
+    result.serverID,
+  );
+  res.json(result);
 });
 
 export default router;

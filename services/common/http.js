@@ -143,6 +143,7 @@ export function createApp(router, { socketIo = false } = {}) {
     return res.status(500).json({ error: "An unexpected server error occurred." });
   });
   server.io = io;
+  server.app = app;
   return server;
 }
 
