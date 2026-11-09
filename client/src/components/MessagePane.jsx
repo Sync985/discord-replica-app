@@ -90,7 +90,6 @@ export default function MessagePane({ target }) {
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
-  const folderInputRef = useRef(null)
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
   const targetKey = `${target?.type ?? ''}:${target?.id ?? ''}`
@@ -397,18 +396,6 @@ export default function MessagePane({ target }) {
             event.target.value = ''
           }}
         />
-        <input
-          ref={folderInputRef}
-          className="file-picker"
-          type="file"
-          multiple
-          webkitdirectory=""
-          directory=""
-          onChange={event => {
-            void addAttachments(event.target.files)
-            event.target.value = ''
-          }}
-        />
         <div className="message-input-wrapper">
           <button
             type="button"
@@ -418,14 +405,6 @@ export default function MessagePane({ target }) {
             disabled={processingAttachments || sending}
             onClick={() => fileInputRef.current?.click()}
           >＋</button>
-          <button
-            type="button"
-            className="attach-btn folder-attach-btn"
-            title="Attach a folder"
-            aria-label="Attach a folder"
-            disabled={processingAttachments || sending}
-            onClick={() => folderInputRef.current?.click()}
-          >📁</button>
           <textarea
             ref={inputRef}
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}

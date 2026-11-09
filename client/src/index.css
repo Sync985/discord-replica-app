@@ -648,8 +648,6 @@ input, textarea {
 
 .attach-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-selected); }
 .attach-btn:disabled { opacity: .4; cursor: not-allowed; }
-.folder-attach-btn { font-size: 15px; }
-
 .message-input-wrapper textarea::placeholder { color: var(--text-muted); }
 
 .send-btn {
