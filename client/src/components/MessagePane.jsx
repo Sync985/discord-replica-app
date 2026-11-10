@@ -181,7 +181,20 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages.length])
+  }, [messages.length, typingUsers.length])
+
+  function handleInputChange(event) {
+    const value = event.target.value
+    setInput(value)
+    autoResize(event.target)
+    if (socket?.connected && target.type !== 'voice') {
+      socket.emit('activity:typing', {
+        type: target.type === 'dm' ? 'dm' : 'channel',
+        id: target.id,
+        isTyping: Boolean(value.trim()),
+      })
+    }
+  }
 
   async function sendMessage() {
     const content = input.trim()
@@ -205,18 +218,6 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
         msg = await channelApi.sendDMMessage(target.id, content, uploadAttachments)
       }
 
-      function handleInputChange(event) {
-        const value = event.target.value
-        setInput(value)
-        autoResize(event.target)
-        if (socket?.connected && target.type !== 'voice') {
-          socket.emit('activity:typing', {
-            type: target.type === 'dm' ? 'dm' : 'channel',
-            id: target.id,
-            isTyping: Boolean(value.trim()),
-          })
-        }
-      }
       setMessages(prev => mergeMessages(prev, [msg]))
       setInput('')
       attachments.forEach(attachment => {
@@ -352,13 +353,6 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
       {/* Message list */}
       <div className="message-list">
         {loading && <div className="loading">Loading messages…</div>}
-        {typingUsers.length > 0 && (
-          <div className="typing-indicator" aria-live="polite">
-            {typingUsers.length === 1
-              ? `${typingUsers[0]} is typing…`
-              : `${typingUsers.length} people are typing…`}
-          </div>
-        )}
         <div className="message-list-inner">
           {messages.map((msg) => {
             const isMe = msg.authorEmail === myEmail
@@ -423,6 +417,13 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
               </div>
             )
           })}
+          {typingUsers.length > 0 && (
+            <div className="typing-indicator" aria-live="polite">
+              {typingUsers.length === 1
+                ? `${typingUsers[0]} is typing…`
+                : `${typingUsers.length} people are typing…`}
+            </div>
+          )}
           <div ref={bottomRef} />
         </div>
       </div>
