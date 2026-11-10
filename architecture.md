@@ -137,6 +137,70 @@ The `initialize()` return value supplies shared state (for example, the Channel 
 | 8 | `startMessageEventConsumer()` → `consumeEvents()` → `relaySocketEvent()` | [services/kafka/socket-consumer.js](./services/kafka/socket-consumer.js) | Subscribes to message/lifecycle topics, decodes JSON, selects Socket.IO event/rooms, and emits. |
 | 9 | `MessagePane` Socket.IO handler | [client/src/components/MessagePane.jsx](./client/src/components/MessagePane.jsx) | Filters by target room and merges sent/updated messages or removes deleted ones. |
 
+### Browser-side send and live-update code
+
+The browser does not publish to Kafka and does not display a locally fabricated optimistic message. `sendMessage()` waits for the HTTP API response, then merges the returned persisted message into React state. Independently, the Socket.IO handler merges Kafka-delivered events into the same state:
+
+```js
+// client/src/components/MessagePane.jsx (abridged from sendMessage)
+const uploadAttachments = attachments.map(({ name, type, size, data, path }) => ({
+  name, type, size, data, path,
+}));
+
+const msg = target.type === "channel"
+  ? await channelApi.sendMessage(target.id, content, uploadAttachments)
+  : await channelApi.sendDMMessage(target.id, content, uploadAttachments);
+
+setMessages(previous => mergeMessages(previous, [msg]));
+```
+
+The API wrapper in `client/src/api.js` serializes the payload and calls `fetch`; it reads the JWT from local storage and adds it to the request headers. On a non-success status, `request()` throws an error for `sendMessage()` to show to the user.
+
+The same component subscribes to the room's Socket.IO message stream. The event may arrive before or after the HTTP response; `mergeMessages()` keys messages by MongoDB `_id`, so either order converges on one displayed message:
+
+```js
+// client/src/components/MessagePane.jsx (abridged from handleMessageEvent)
+const handleMessageEvent = event => {
+  if (event?.room?.type !== room.type || event.room.id !== room.id) return;
+
+  const message = event.message?._id
+    ? event.message
+    : { ...event.message, _id: event.message?.id ?? event.messageID };
+
+  if (event.eventType === "message.sent" || event.eventType === "message.updated") {
+    setMessages(previous => mergeMessages(previous, [message]));
+  } else if (event.eventType === "message.deleted") {
+    setMessages(previous => previous.filter(item => item._id !== event.messageID));
+  }
+};
+```
+
+The browser establishes this Socket.IO connection in [client/src/AuthContext.jsx](./client/src/AuthContext.jsx), passing `{ auth: { token } }`. `MessagePane` joins the selected channel/DM room on `connect`; after a successful join acknowledgment it reloads history over HTTP. This recovery query currently returns only the newest 50 messages, not every message missed while offline.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as MessagePane React state
+    participant HTTP as api.js / Channel HTTP route
+    participant Mongo as Message + Outbox transaction
+    participant Publisher as Outbox publisher
+    participant Kafka
+    participant Relay as Kafka Socket.IO consumer
+    participant Socket as MessagePane Socket.IO handler
+
+    User->>UI: Click Send
+    UI->>HTTP: sendMessage() -> channelApi.sendMessage() or sendDMMessage()
+    HTTP->>Mongo: Create message and outbox event
+    Mongo-->>HTTP: Commit
+    HTTP-->>UI: HTTP response with saved message
+    UI->>UI: mergeMessages(saved message)
+    Mongo-->>Publisher: Pending OutboxEvent
+    Publisher->>Kafka: Publish message-sent event
+    Kafka-->>Relay: Consume event
+    Relay-->>Socket: Emit message:event to joined room
+    Socket->>UI: mergeMessages(event message) by _id
+```
+
 Core outbox code, abridged from the implementation:
 
 ```js
