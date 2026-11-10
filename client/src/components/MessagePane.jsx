@@ -80,6 +80,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
   const { user, socket } = useAuth()
   const [messages, setMessages] = useState([])
+  const [typingUsers, setTypingUsers] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -156,17 +157,26 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
         if (message.attachments?.some(attachment => !attachment.data)) void loadMessages()
       }
     }
+    const handleTypingEvent = event => {
+      if (event?.email === user?.email) return
+      setTypingUsers(previous => event.isTyping
+        ? previous.includes(event.email) ? previous : [...previous, event.email]
+        : previous.filter(email => email !== event.email))
+    }
 
     socket.on('connect', joinRoom)
     socket.on('message:event', handleMessageEvent)
+    socket.on('activity:typing', handleTypingEvent)
     if (socket.connected) joinRoom()
 
     return () => {
       socket.off('connect', joinRoom)
       socket.off('message:event', handleMessageEvent)
+      socket.off('activity:typing', handleTypingEvent)
       if (socket.connected) socket.emit('room:leave', room)
+      setTypingUsers([])
     }
-  }, [socket, target?.type, target?.id, loadMessages])
+  }, [socket, target?.type, target?.id, loadMessages, user?.email])
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -176,6 +186,13 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
   async function sendMessage() {
     const content = input.trim()
     if ((!content && !attachments.length) || !target || sending || processingAttachments) return
+    if (socket?.connected && target.type !== 'voice') {
+      socket.emit('activity:typing', {
+        type: target.type === 'dm' ? 'dm' : 'channel',
+        id: target.id,
+        isTyping: false,
+      })
+    }
     setSending(true)
     try {
       let msg
@@ -186,6 +203,19 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
         msg = await channelApi.sendMessage(target.id, content, uploadAttachments)
       } else {
         msg = await channelApi.sendDMMessage(target.id, content, uploadAttachments)
+      }
+
+      function handleInputChange(event) {
+        const value = event.target.value
+        setInput(value)
+        autoResize(event.target)
+        if (socket?.connected && target.type !== 'voice') {
+          socket.emit('activity:typing', {
+            type: target.type === 'dm' ? 'dm' : 'channel',
+            id: target.id,
+            isTyping: Boolean(value.trim()),
+          })
+        }
       }
       setMessages(prev => mergeMessages(prev, [msg]))
       setInput('')
@@ -322,6 +352,13 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
       {/* Message list */}
       <div className="message-list">
         {loading && <div className="loading">Loading messages…</div>}
+        {typingUsers.length > 0 && (
+          <div className="typing-indicator" aria-live="polite">
+            {typingUsers.length === 1
+              ? `${typingUsers[0]} is typing…`
+              : `${typingUsers.length} people are typing…`}
+          </div>
+        )}
         <div className="message-list-inner">
           {messages.map((msg) => {
             const isMe = msg.authorEmail === myEmail
@@ -443,7 +480,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}
             value={input}
             rows={1}
-            onChange={e => { setInput(e.target.value); autoResize(e.target) }}
+            onChange={handleInputChange}
             onKeyDown={onKeyDown}
           />
           <button

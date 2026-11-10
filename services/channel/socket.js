@@ -5,12 +5,132 @@ import {
   requireConversationMember,
 } from "./service.js";
 import { requireServerMember } from "../common/domain.js";
+import {
+  DirectMessageConversation,
+  ServerRelations,
+} from "../mongo/models.js";
 
 const voiceRooms = new Map();
+const connectedUsers = new Map();
+const typingTimers = new Map();
 const MAX_SIGNAL_BYTES = 64 * 1024;
+const TYPING_IDLE_MS = 3000;
 
 function roomName(type, id) {
   return `${type}:${id}`;
+}
+
+async function getRelatedUserEmails(email) {
+  const [serverRelations, conversations] = await Promise.all([
+    ServerRelations.find({ "members.email": email }, { "members.email": 1, _id: 0 }).lean(),
+    DirectMessageConversation.find(
+      { participantEmails: email },
+      { participantEmails: 1, _id: 0 },
+    ).lean(),
+  ]);
+  const relatedEmails = new Set();
+  for (const relations of serverRelations) {
+    for (const member of relations.members) {
+      if (member.email !== email) relatedEmails.add(member.email);
+    }
+  }
+  for (const conversation of conversations) {
+    for (const participantEmail of conversation.participantEmails) {
+      if (participantEmail !== email) relatedEmails.add(participantEmail);
+    }
+  }
+  return [...relatedEmails];
+}
+
+function isOnline(email) {
+  return (connectedUsers.get(email)?.size ?? 0) > 0;
+}
+
+function getPresenceSnapshot(emails) {
+  return emails.map((email) => ({
+    email,
+    status: isOnline(email) ? "online" : "offline",
+  }));
+}
+
+async function publishPresence(io, email, status, socket) {
+  try {
+    const relatedEmails = await getRelatedUserEmails(email);
+    socket?.emit("presence:snapshot", getPresenceSnapshot(relatedEmails));
+    for (const relatedEmail of relatedEmails) {
+      io.to(`user:${relatedEmail}`).emit("presence:update", { email, status });
+    }
+  } catch (error) {
+    console.error(`Failed to update presence for ${email}:`, error);
+  }
+}
+
+function stopTyping(io, socket) {
+  const room = socket.data.typingRoom;
+  if (!room) return;
+
+  clearTimeout(socket.data.typingTimer);
+  socket.data.typingRoom = null;
+  socket.data.typingTimer = null;
+  const roomTyping = typingTimers.get(room);
+  const typingSockets = roomTyping?.get(socket.data.auth.email);
+  typingSockets?.delete(socket.id);
+  if (typingSockets?.size === 0) {
+    roomTyping.delete(socket.data.auth.email);
+    io.to(room).emit("activity:typing", {
+      email: socket.data.auth.email,
+      isTyping: false,
+    });
+  }
+  if (roomTyping?.size === 0) typingTimers.delete(room);
+}
+
+function startTyping(io, socket, room) {
+  if (socket.data.typingRoom && socket.data.typingRoom !== room) {
+    stopTyping(io, socket);
+  }
+  let roomTyping = typingTimers.get(room);
+  if (!roomTyping) {
+    roomTyping = new Map();
+    typingTimers.set(room, roomTyping);
+  }
+  let typingSockets = roomTyping.get(socket.data.auth.email);
+  if (!typingSockets) {
+    typingSockets = new Set();
+    roomTyping.set(socket.data.auth.email, typingSockets);
+  }
+  if (!typingSockets.size) {
+    io.to(room).emit("activity:typing", {
+      email: socket.data.auth.email,
+      isTyping: true,
+    });
+  }
+  typingSockets.add(socket.id);
+  socket.data.typingRoom = room;
+  clearTimeout(socket.data.typingTimer);
+  socket.data.typingTimer = setTimeout(
+    () => stopTyping(io, socket),
+    TYPING_IDLE_MS,
+  );
+  socket.data.typingTimer.unref();
+}
+
+export function handleTypingActivity(io, socket, request) {
+  if (
+    !request ||
+    !["channel", "dm"].includes(request.type) ||
+    typeof request.id !== "string" ||
+    typeof request.isTyping !== "boolean"
+  ) {
+    return;
+  }
+  const room = roomName(request.type, request.id);
+  if (!socket.rooms.has(room)) return;
+  if (request.isTyping) {
+    startTyping(io, socket, room);
+  } else if (socket.data.typingRoom === room) {
+    stopTyping(io, socket);
+  }
 }
 
 function getVoiceParticipant(socket, muted = false) {
@@ -41,7 +161,17 @@ function leaveVoice(socket) {
 
 export function attachChannelSocketHandlers(io) {
   io.on("connection", (socket) => {
-    void socket.join(`user:${socket.data.auth.email}`);
+    const email = socket.data.auth.email;
+    let userSockets = connectedUsers.get(email);
+    if (!userSockets) {
+      userSockets = new Set();
+      connectedUsers.set(email, userSockets);
+    }
+    userSockets.add(socket.id);
+    void socket.join(`user:${email}`);
+    void publishPresence(io, email, "online", socket);
+
+    socket.on("activity:typing", (request) => handleTypingActivity(io, socket, request));
 
     socket.on("room:join", async (request, acknowledge) => {
       const reply = typeof acknowledge === "function" ? acknowledge : () => {};
@@ -59,10 +189,32 @@ export function attachChannelSocketHandlers(io) {
         if (request.type === "channel") {
           const channel = await getChannel(request.id);
           await assertChannelAccess(channel, socket.data.auth.email);
+          const relations = await ServerRelations.findOne(
+            { serverID: channel.serverID },
+            { members: 1, channels: 1, _id: 0 },
+          ).lean();
+          const channelRelations = relations?.channels.find(
+            (entry) => entry.channelID === channel.channelID,
+          );
+          const memberEmails = relations?.members
+            .filter((member) => (
+              !channelRelations?.accessRestricted ||
+              channelRelations.authorizedMemberEmails.includes(member.email)
+            ))
+            .map((member) => member.email) ?? [];
+          socket.emit("presence:room-snapshot", getPresenceSnapshot(memberEmails));
         } else if (request.type === "dm") {
-          await requireConversationMember(request.id, socket.data.auth.email);
+          const conversation = await requireConversationMember(request.id, socket.data.auth.email);
+          socket.emit(
+            "presence:room-snapshot",
+            getPresenceSnapshot(conversation.participantEmails),
+          );
         } else {
-          await requireServerMember(request.id, socket.data.auth.email);
+          const { relations } = await requireServerMember(request.id, socket.data.auth.email);
+          socket.emit(
+            "presence:room-snapshot",
+            getPresenceSnapshot(relations.members.map((member) => member.email)),
+          );
         }
         await socket.join(roomName(request.type, request.id));
         reply({ ok: true });
@@ -198,10 +350,22 @@ export function attachChannelSocketHandlers(io) {
         ["channel", "dm", "server"].includes(request.type) &&
         typeof request.id === "string"
       ) {
+        if (socket.data.typingRoom === roomName(request.type, request.id)) {
+          stopTyping(io, socket);
+        }
         void socket.leave(roomName(request.type, request.id));
       }
     });
 
-    socket.on("disconnect", () => leaveVoice(socket));
+    socket.on("disconnect", () => {
+      stopTyping(io, socket);
+      leaveVoice(socket);
+      const sockets = connectedUsers.get(email);
+      sockets?.delete(socket.id);
+      if (sockets?.size === 0) {
+        connectedUsers.delete(email);
+        void publishPresence(io, email, "offline");
+      }
+    });
   });
 }

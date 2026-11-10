@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
 export default function MemberList({ serverID, isCreator }) {
-  const { socket } = useAuth()
+  const { socket, presence } = useAuth()
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(false)
 
@@ -36,7 +36,7 @@ export default function MemberList({ serverID, isCreator }) {
       {loading && <div className="loading">Loading…</div>}
       {members.map(m => (
         <div key={m.email} className="member-entry">
-          <Avatar name={m.nickName || m.email} size={32} />
+          <Avatar name={m.nickName || m.email} size={32} status={presence[m.email] ?? 'offline'} />
           <div className="member-name">{m.nickName || m.email}</div>
           {m.isCreator && <span className="member-badge">Owner</span>}
         </div>

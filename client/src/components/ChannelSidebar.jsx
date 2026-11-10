@@ -14,7 +14,7 @@ export default function ChannelSidebar({
   onLeave,
   onDeleteServer,
 }) {
-  const { user, socket } = useAuth()
+  const { user, socket, presence } = useAuth()
   const [channels, setChannels]             = useState([])
   const [conversations, setConversations]   = useState([])
   const [showCreateCh, setShowCreateCh]     = useState(false)
@@ -144,7 +144,7 @@ export default function ChannelSidebar({
                 className={`dm-item ${isActive ? 'active' : ''}`}
                 onClick={() => onSelect({ type: 'dm', id: conv._id, name: otherEmail })}
               >
-                <Avatar name={otherEmail} size={28} />
+                <Avatar name={otherEmail} size={28} status={presence[otherEmail] ?? 'offline'} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {otherEmail}
                 </span>

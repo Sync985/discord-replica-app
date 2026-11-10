@@ -324,6 +324,14 @@ input, textarea {
   flex-shrink: 0;
 }
 
+.typing-indicator {
+  min-height: 20px;
+  padding: 4px 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
 .channel-item.active .ch-prefix { color: var(--text-white); }
 
 .dm-item .dm-avatar {

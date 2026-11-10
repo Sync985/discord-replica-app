@@ -6,6 +6,7 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('token'))
   const [socket, setSocket] = useState(null)
+  const [presence, setPresence] = useState({})
   const [user,  setUser]  = useState(() => {
     const u = localStorage.getItem('authUser')
     return u ? JSON.parse(u) : null
@@ -28,6 +29,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!token) {
       setSocket(null)
+      setPresence({})
       return undefined
     }
 
@@ -35,14 +37,47 @@ export function AuthProvider({ children }) {
       import.meta.env.VITE_CHANNEL_API_URL || 'http://localhost:3003',
       { auth: { token } },
     )
+    const handlePresenceSnapshot = users => {
+      const currentUsers = Array.isArray(users) ? users : []
+      setPresence({
+        ...Object.fromEntries(currentUsers.map(({ email, status }) => [email, status])),
+        ...(user?.email ? { [user.email]: channelSocket.connected ? 'online' : 'offline' } : {}),
+      })
+    }
+    const handleRoomPresenceSnapshot = users => {
+      if (!Array.isArray(users)) return
+      setPresence(previous => ({
+        ...previous,
+        ...Object.fromEntries(users.map(({ email, status }) => [email, status])),
+      }))
+    }
+    const handlePresenceUpdate = ({ email, status }) => {
+      setPresence(previous => ({ ...previous, [email]: status }))
+    }
+    const handleConnect = () => {
+      if (user?.email) {
+        setPresence(previous => ({ ...previous, [user.email]: 'online' }))
+      }
+    }
+    const handleDisconnect = () => {
+      if (user?.email) {
+        setPresence(previous => ({ ...previous, [user.email]: 'offline' }))
+      }
+    }
+    channelSocket.on('presence:snapshot', handlePresenceSnapshot)
+    channelSocket.on('presence:room-snapshot', handleRoomPresenceSnapshot)
+    channelSocket.on('presence:update', handlePresenceUpdate)
+    channelSocket.on('connect', handleConnect)
+    channelSocket.on('disconnect', handleDisconnect)
     setSocket(channelSocket)
+    if (channelSocket.connected && user?.email) handleConnect()
     return () => {
       channelSocket.disconnect()
     }
-  }, [token])
+  }, [token, user?.email])
 
   return (
-    <AuthContext.Provider value={{ token, user, socket, login, logout, isAuth: !!token }}>
+    <AuthContext.Provider value={{ token, user, socket, presence, login, logout, isAuth: !!token }}>
       {children}
     </AuthContext.Provider>
   )

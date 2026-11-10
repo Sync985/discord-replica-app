@@ -9,7 +9,7 @@ import Avatar from '../components/Avatar.jsx'
 import VoiceCall from '../components/VoiceCall.jsx'
 
 export default function MainApp() {
-  const { user, logout } = useAuth()
+  const { user, logout, presence } = useAuth()
 
   // null = DM mode, string = server ID
   const [selectedServerID, setSelectedServerID] = useState(null)
@@ -104,12 +104,12 @@ export default function MainApp() {
       {/* Floating user panel anchored to bottom of channel sidebar */}
       {/* (rendered inside ChannelSidebar) */}
       {/* User panel at bottom-left */}
-      <UserPanel user={user} onLogout={logout} />
+      <UserPanel user={user} status={presence[user?.email] ?? 'offline'} onLogout={logout} />
     </div>
   )
 }
 
-function UserPanel({ user, onLogout }) {
+function UserPanel({ user, status, onLogout }) {
   return (
     <div
       style={{
@@ -126,7 +126,7 @@ function UserPanel({ user, onLogout }) {
         zIndex: 10,
       }}
     >
-      <Avatar name={user?.email ?? '?'} size={32} />
+      <Avatar name={user?.email ?? '?'} size={32} status={status} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-white)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {user?.email}

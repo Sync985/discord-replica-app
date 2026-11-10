@@ -41,6 +41,8 @@ The Channel API stores each channel/direct message create, edit, or delete and i
 
 The client continues to create messages over HTTP and uses Socket.IO for live updates. On reconnect it rejoins its selected room and reloads the newest 50 messages over HTTP; older history cannot currently be paged, so this does not recover every missed message when more than 50 arrive offline. Kafka publication is at-least-once, so event consumers and clients should use `eventID`/message ID for deduplication. Set `CLIENT_ORIGIN` (or comma-separated `CLIENT_ORIGINS`) to configure Socket.IO origins outside local development. The HTTP API currently uses permissive Express CORS middleware. The client connects to `http://localhost:3003` by default; set `VITE_CHANNEL_API_URL` in the client environment when the Channel API has another browser-reachable URL.
 
+Socket.IO also tracks ephemeral user presence and typing activity. Online presence is held in the Channel API process while at least one authenticated socket is connected; it is not persisted and is shared with users who share a server or DM. Typing signals are sent only to an authorized channel or conversation room and expire after inactivity.
+
 ### Voice chat
 
 Server channels support `text` and `voice` types. New channel creation and updates reject `announcement`; existing announcement records remain usable and are displayed as text channels. Selecting a voice channel opens its call panel. In a DM, use the **Voice call** control in the conversation header. Users must explicitly join the call, and can mute/unmute or leave at any time. The panel lists the call's participants. Calls are not recorded or stored by the API.

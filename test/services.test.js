@@ -20,7 +20,10 @@ import {
   searchServersByName,
 } from "../services/server/service.js";
 import { createChannel, updateChannel } from "../services/channel/service.js";
-import { attachChannelSocketHandlers } from "../services/channel/socket.js";
+import {
+  attachChannelSocketHandlers,
+  handleTypingActivity,
+} from "../services/channel/socket.js";
 import { sendMessageProducer } from "../services/kafka/producer.js";
 import { relaySocketEvent } from "../services/kafka/socket-consumer.js";
 
@@ -112,13 +115,64 @@ test("Kafka lifecycle events are relayed to the correct Socket.IO rooms", () => 
   ]);
 });
 
+test("typing activity only broadcasts within an authorized room", () => {
+  const emissions = [];
+  const io = {
+    to: room => ({
+      emit: (event, payload) => emissions.push({ room, event, payload }),
+    }),
+  };
+  const socket = {
+    id: "typing-socket",
+    rooms: new Set(["channel:typing-channel"]),
+    data: { auth: { email: "alice@example.com" } },
+  };
+
+  handleTypingActivity(io, socket, {
+    type: "channel",
+    id: "other-channel",
+    isTyping: true,
+  });
+  assert.equal(emissions.length, 0);
+
+  handleTypingActivity(io, socket, {
+    type: "channel",
+    id: "typing-channel",
+    isTyping: true,
+  });
+  handleTypingActivity(io, socket, {
+    type: "channel",
+    id: "typing-channel",
+    isTyping: false,
+  });
+
+  assert.deepEqual(emissions, [
+    {
+      room: "channel:typing-channel",
+      event: "activity:typing",
+      payload: { email: "alice@example.com", isTyping: true },
+    },
+    {
+      room: "channel:typing-channel",
+      event: "activity:typing",
+      payload: { email: "alice@example.com", isTyping: false },
+    },
+  ]);
+});
+
 test("voice signaling requires a valid voice-room participant", async () => {
   const handlers = new Map();
   let connectHandler;
+  const originalRelationsFind = ServerRelations.find;
+  const originalConversationsFind = DirectMessageConversation.find;
+  ServerRelations.find = () => ({ lean: async () => [] });
+  DirectMessageConversation.find = () => ({ lean: async () => [] });
   const socket = {
     id: "socket-1",
     data: { auth: { email: "alice@example.com" } },
+    rooms: new Set(),
     on: (event, handler) => handlers.set(event, handler),
+    emit: () => {},
     join: async () => {},
     leave: async () => {},
     to: () => ({ emit: () => {} }),
@@ -130,26 +184,117 @@ test("voice signaling requires a valid voice-room participant", async () => {
     to: () => ({ emit: () => {} }),
   };
 
-  attachChannelSocketHandlers(io);
-  connectHandler(socket);
+  try {
+    attachChannelSocketHandlers(io);
+    connectHandler(socket);
 
-  const invalidJoin = await new Promise(resolve => {
-    handlers.get("voice:join")({ type: "server", id: "server-1" }, resolve);
-  });
-  const invalidSignal = await new Promise(resolve => {
-    handlers.get("voice:signal")({
-      to: "socket-2",
-      signal: { type: "offer", sdp: "not-authorized" },
-    }, resolve);
-  });
+    const invalidJoin = await new Promise(resolve => {
+      handlers.get("voice:join")({ type: "server", id: "server-1" }, resolve);
+    });
+    const invalidSignal = await new Promise(resolve => {
+      handlers.get("voice:signal")({
+        to: "socket-2",
+        signal: { type: "offer", sdp: "not-authorized" },
+      }, resolve);
+    });
 
-  assert.equal(invalidJoin.ok, false);
-  assert.equal(invalidSignal.ok, false);
+    assert.equal(invalidJoin.ok, false);
+    assert.equal(invalidSignal.ok, false);
+  } finally {
+    handlers.get("disconnect")();
+    ServerRelations.find = originalRelationsFind;
+    DirectMessageConversation.find = originalConversationsFind;
+  }
+});
+
+test("presence stays online until the user's last socket disconnects", async () => {
+  const originalRelationsFind = ServerRelations.find;
+  const originalConversationsFind = DirectMessageConversation.find;
+  const emissions = [];
+  let connectHandler;
+  const io = {
+    on: (event, handler) => {
+      if (event === "connection") connectHandler = handler;
+    },
+    to: room => ({
+      emit: (event, payload) => emissions.push({ room, event, payload }),
+    }),
+  };
+  const makeSocket = (id, email) => {
+    const handlers = new Map();
+    const directEmissions = [];
+    return {
+      id,
+      data: { auth: { email } },
+      rooms: new Set(),
+      handlers,
+      directEmissions,
+      on: (event, handler) => handlers.set(event, handler),
+      emit: (event, payload) => directEmissions.push({ event, payload }),
+      join: async () => {},
+      leave: async () => {},
+      to: () => ({ emit: () => {} }),
+    };
+  };
+  const alice = makeSocket("presence-alice", "alice-presence@example.com");
+  const bobFirst = makeSocket("presence-bob-1", "bob-presence@example.com");
+  const bobSecond = makeSocket("presence-bob-2", "bob-presence@example.com");
+
+  ServerRelations.find = filter => ({
+    lean: async () => [{
+      members: [
+        { email: filter["members.email"] },
+        { email: filter["members.email"] === alice.data.auth.email
+          ? bobFirst.data.auth.email
+          : alice.data.auth.email },
+      ],
+    }],
+  });
+  DirectMessageConversation.find = () => ({ lean: async () => [] });
+
+  try {
+    attachChannelSocketHandlers(io);
+    connectHandler(alice);
+    connectHandler(bobFirst);
+    connectHandler(bobSecond);
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.ok(bobFirst.directEmissions.some(entry => (
+      entry.event === "presence:snapshot" &&
+      entry.payload.some(user => user.email === alice.data.auth.email && user.status === "online")
+    )));
+
+    bobFirst.handlers.get("disconnect")();
+    assert.equal(emissions.some(entry => (
+      entry.event === "presence:update" &&
+      entry.payload.email === bobFirst.data.auth.email &&
+      entry.payload.status === "offline"
+    )), false);
+
+    bobSecond.handlers.get("disconnect")();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(emissions.some(entry => (
+      entry.room === `user:${alice.data.auth.email}` &&
+      entry.event === "presence:update" &&
+      entry.payload.email === bobFirst.data.auth.email &&
+      entry.payload.status === "offline"
+    )));
+  } finally {
+    alice.handlers.get("disconnect")();
+    bobFirst.handlers.get("disconnect")();
+    bobSecond.handlers.get("disconnect")();
+    ServerRelations.find = originalRelationsFind;
+    DirectMessageConversation.find = originalConversationsFind;
+  }
 });
 
 test("authorized voice participants can join and exchange peer signaling", async () => {
   const originalChannelFindUnique = prisma.channel.findUnique;
   const originalRelationsFindOne = ServerRelations.findOne;
+  const originalRelationsFind = ServerRelations.find;
+  const originalConversationsFind = DirectMessageConversation.find;
+  ServerRelations.find = () => ({ lean: async () => [] });
+  DirectMessageConversation.find = () => ({ lean: async () => [] });
   const emissions = [];
   let connectHandler;
   const io = {
@@ -165,8 +310,10 @@ test("authorized voice participants can join and exchange peer signaling", async
     return {
       id,
       data: { auth: { email, discordName: email.split("@")[0] } },
+      rooms: new Set(),
       handlers,
       on: (event, handler) => handlers.set(event, handler),
+      emit: () => {},
       join: async () => {},
       leave: async () => {},
       to: room => ({
@@ -221,8 +368,12 @@ test("authorized voice participants can join and exchange peer signaling", async
   } finally {
     alice.handlers.get("voice:leave")();
     bob.handlers.get("voice:leave")();
+    alice.handlers.get("disconnect")();
+    bob.handlers.get("disconnect")();
     prisma.channel.findUnique = originalChannelFindUnique;
     ServerRelations.findOne = originalRelationsFindOne;
+    ServerRelations.find = originalRelationsFind;
+    DirectMessageConversation.find = originalConversationsFind;
   }
 });
 
