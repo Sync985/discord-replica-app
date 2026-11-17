@@ -44,6 +44,7 @@ startService({
   },
   configureServer: (server, { producer }) => {
     attachChannelSocketHandlers(server.io);
+    server.app.locals.io = server.io;
     server.app.locals.publishChannelEvent = (eventType, payload) =>
       sendMessageProducer(
         {

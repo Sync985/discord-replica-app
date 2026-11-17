@@ -7,6 +7,7 @@ import {
 import { requireServerMember } from "../common/domain.js";
 import {
   DirectMessageConversation,
+  Friendship,
   ServerRelations,
 } from "../mongo/models.js";
 
@@ -21,12 +22,16 @@ function roomName(type, id) {
 }
 
 async function getRelatedUserEmails(email) {
-  const [serverRelations, conversations] = await Promise.all([
+  const [serverRelations, conversations, friendships] = await Promise.all([
     ServerRelations.find({ "members.email": email }, { "members.email": 1, _id: 0 }).lean(),
     DirectMessageConversation.find(
       { participantEmails: email },
       { participantEmails: 1, _id: 0 },
     ).lean(),
+    Friendship.find(
+      { status: "accepted", $or: [{ senderEmail: email }, { receiverEmail: email }] },
+      { senderEmail: 1, receiverEmail: 1, _id: 0 },
+    ).lean().catch(() => []),
   ]);
   const relatedEmails = new Set();
   for (const relations of serverRelations) {
@@ -38,6 +43,10 @@ async function getRelatedUserEmails(email) {
     for (const participantEmail of conversation.participantEmails) {
       if (participantEmail !== email) relatedEmails.add(participantEmail);
     }
+  }
+  for (const f of friendships) {
+    const friendEmail = f.senderEmail === email ? f.receiverEmail : f.senderEmail;
+    if (friendEmail !== email) relatedEmails.add(friendEmail);
   }
   return [...relatedEmails];
 }

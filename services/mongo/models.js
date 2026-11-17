@@ -118,6 +118,24 @@ messageSchema.pre("validate", function validateMessageScope() {
 // activityEventSchema.index({ eventType: 1, occurredAt: -1 });
 // activityEventSchema.index({ actorEmail: 1, occurredAt: -1 });
 
+const friendshipSchema = new Schema(
+  {
+    senderEmail: { type: String, required: true },
+    receiverEmail: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ["pending", "accepted", "rejected"],
+      default: "pending",
+      required: true,
+    },
+  },
+  { timestamps: true },
+);
+
+friendshipSchema.index({ senderEmail: 1, receiverEmail: 1 });
+friendshipSchema.index({ receiverEmail: 1, status: 1 });
+friendshipSchema.index({ senderEmail: 1, status: 1 });
+
 export const ServerRelations =
   mongoose.models.ServerRelations ||
   mongoose.model("ServerRelations", serverRelationsSchema);
@@ -131,6 +149,9 @@ export const Message =
 
 export const OutboxEvent =
   mongoose.models.OutboxEvent || mongoose.model("OutboxEvent", outboxEventSchema);
+
+export const Friendship =
+  mongoose.models.Friendship || mongoose.model("Friendship", friendshipSchema);
 
 // export const ActivityEvent =
 //   mongoose.models.ActivityEvent ||

@@ -3,17 +3,23 @@ import { HttpError, requireAuth, requireFields } from "../common/http.js";
 import { requireServerCreator, requireServerMember } from "../common/domain.js";
 import { ServerRelations } from "../mongo/models.js";
 import {
+  acceptFriendRequest,
   createChannel,
   createChannelMessage,
   createConversation,
   createDirectMessage,
   deleteChannel,
+  deleteEmptyConversation,
   deleteMessage,
   getChannel,
   listChannels,
   listConversationMessages,
   listConversations,
+  listFriends,
   listMessages,
+  rejectFriendRequest,
+  removeFriend,
+  sendFriendRequest,
   setChannelMemberAccess,
   updateChannel,
   updateMessage,
@@ -167,6 +173,50 @@ router.post("/conversations/:conversationID/messages", requireAuth, async (req, 
       req.body.attachments,
     ),
   );
+});
+
+router.get("/friends", requireAuth, async (req, res) => {
+  res.json(await listFriends(req.auth.email));
+});
+
+router.post("/friends/requests", requireAuth, async (req, res) => {
+  const result = await sendFriendRequest(req.auth.email, req.body?.email);
+  const targetEmail = req.body?.email?.trim()?.toLowerCase();
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: result.accepted ? "friend.accepted" : "friend.request-received",
+    senderEmail: req.auth.email,
+    targetEmail,
+  });
+  res.status(201).json(result);
+});
+
+router.post("/friends/requests/:requestID/accept", requireAuth, async (req, res) => {
+  const result = await acceptFriendRequest(req.params.requestID, req.auth.email);
+  const otherEmail = result.senderEmail === req.auth.email ? result.receiverEmail : result.senderEmail;
+  req.app.locals.io?.to(`user:${otherEmail}`).emit("friend:event", {
+    eventType: "friend.accepted",
+    actorEmail: req.auth.email,
+  });
+  res.json(result);
+});
+
+router.post("/friends/requests/:requestID/reject", requireAuth, async (req, res) => {
+  const result = await rejectFriendRequest(req.params.requestID, req.auth.email);
+  res.json(result);
+});
+
+router.delete("/friends/:email", requireAuth, async (req, res) => {
+  const result = await removeFriend(req.auth.email, req.params.email);
+  const targetEmail = req.params.email.toLowerCase();
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: "friend.removed",
+    actorEmail: req.auth.email,
+  });
+  res.json(result);
+});
+
+router.delete("/conversations/:conversationID", requireAuth, async (req, res) => {
+  res.json(await deleteEmptyConversation(req.params.conversationID, req.auth.email));
 });
 
 router.get("/channels/:channelID/authorized-members", async (req, res) => {
