@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Settings, Trash2, Volume2, X } from 'lucide-react'
+import { Plus, Settings, Trash2, Users, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Modal from './Modal.jsx'
@@ -18,6 +18,9 @@ export default function ChannelSidebar({
   onOpenSettings,
   dmNames: parentDmNames,
   onUpdateDmName,
+  onOpenDM,
+  onCloseDM,
+  pendingFriendsCount = 0,
 }) {
   const { user, socket, presence } = useAuth()
   const [channels, setChannels]             = useState([])
@@ -175,20 +178,25 @@ export default function ChannelSidebar({
   async function startDM() {
     const email = dmEmail.trim().toLowerCase()
     if (!email) return
+    if (email === user?.email?.toLowerCase()) {
+      setError('You cannot open a DM with yourself.')
+      return
+    }
     setError('')
     try {
-      const conv = await channelApi.createConversation([user.email, email])
-      await loadConversations()
       setShowNewDM(false)
       setDmEmail('')
-      // Resolve the name for the new DM participant
-      let displayName = email
-      try {
-        const profile = await userApi.getProfile(email)
-        displayName = profile.discordName || profile.fullName || email
-        setDmNames(prev => ({ ...prev, [email]: displayName }))
-      } catch { /* use email as fallback */ }
-      onSelect({ type: 'dm', id: conv._id, name: displayName })
+      if (onOpenDM) {
+        onOpenDM(email)
+      } else {
+        const conv = await channelApi.createConversation([user.email, email])
+        let displayName = email
+        try {
+          const profile = await userApi.getProfile(email)
+          displayName = profile.discordName || profile.fullName || email
+        } catch { /* use email as fallback */ }
+        onSelect({ type: 'dm', id: conv._id, name: displayName, participantEmail: email, isDraft: true })
+      }
     } catch (err) { setError(err.message) }
   }
 
@@ -198,12 +206,30 @@ export default function ChannelSidebar({
       <div className="channel-sidebar">
         <div className="sidebar-header">
           <span className="server-name">Direct Messages</span>
-          <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
-            <Plus aria-hidden="true" size={18} />
-          </button>
         </div>
         <div className="sidebar-content">
-          <div className="sidebar-section-label"><span>Conversations</span></div>
+          {/* Friends Navigation Item */}
+          <div
+            className={`dm-item friends-sidebar-item ${selectedTarget?.type === 'friends' ? 'active' : ''}`}
+            onClick={() => onSelect({ type: 'friends', name: 'Friends' })}
+          >
+            <Users size={18} className="friends-sidebar-icon" />
+            <span style={{ fontWeight: 600, flex: 1 }}>Friends</span>
+            {pendingFriendsCount > 0 && (
+              <span className="friends-sidebar-badge">{pendingFriendsCount}</span>
+            )}
+          </div>
+
+          <div style={{ height: 12 }} />
+
+          <div className="sidebar-section-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span>Direct Messages</span>
+            <button className="icon-btn" title="Create DM" onClick={() => setShowNewDM(true)}>
+              <Plus size={16} />
+            </button>
+          </div>
+
+          {/* Saved Conversations list */}
           {conversations.map(conv => {
             const otherEmail = conv.participantEmails?.find(e => e !== user?.email) ?? conv._id
             const displayName = dmNames[otherEmail] || otherEmail
@@ -212,18 +238,58 @@ export default function ChannelSidebar({
               <div
                 key={conv._id}
                 className={`dm-item ${isActive ? 'active' : ''}`}
-                onClick={() => onSelect({ type: 'dm', id: conv._id, name: displayName })}
+                onClick={() => onSelect({ type: 'dm', id: conv._id, name: displayName, participantEmail: otherEmail })}
               >
                 <Avatar name={otherEmail} size={28} status={presence[otherEmail] ?? 'offline'} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {displayName}
                 </span>
+                <button
+                  type="button"
+                  className="dm-close-btn"
+                  title="Close DM session"
+                  onClick={e => {
+                    e.stopPropagation()
+                    if (onCloseDM) onCloseDM(conv._id)
+                  }}
+                >
+                  <X size={14} />
+                </button>
               </div>
             )
           })}
-          {conversations.length === 0 && (
+
+          {/* Currently open unsaved / draft DM session */}
+          {selectedTarget?.type === 'dm' && !conversations.some(c => c._id === selectedTarget.id) && (
+            <div
+              key={selectedTarget.id}
+              className="dm-item active"
+            >
+              <Avatar
+                name={selectedTarget.participantEmail || selectedTarget.name}
+                size={28}
+                status={presence[selectedTarget.participantEmail] ?? 'offline'}
+              />
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {selectedTarget.name}
+              </span>
+              <button
+                type="button"
+                className="dm-close-btn"
+                title="Close DM session"
+                onClick={e => {
+                  e.stopPropagation()
+                  if (onCloseDM) onCloseDM(selectedTarget.id)
+                }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {conversations.length === 0 && (!selectedTarget || selectedTarget.type !== 'dm') && (
             <div style={{ padding: '16px', fontSize: 13, color: 'var(--text-muted)' }}>
-              No conversations yet. Use New DM to start a conversation.
+              No recent conversations. Start a DM from your Friend list or the + icon above.
             </div>
           )}
         </div>

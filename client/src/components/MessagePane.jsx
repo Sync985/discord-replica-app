@@ -33,6 +33,7 @@ export default function MessagePane({
   stagedAttachments,
   onClearStagedAttachments,
   dmNames,
+  onMessageSent,
 }) {
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
   const { user, socket } = useAuth()
@@ -118,6 +119,9 @@ export default function MessagePane({
       const items = Array.isArray(msgs) ? msgs : msgs?.items
       if (targetKeyRef.current === requestTargetKey && Array.isArray(items)) {
         setMessages(previous => mergeMessages(previous, items))
+        if (items.length > 0 && target?.isDraft) {
+          target.isDraft = false
+        }
       }
     } catch {/* ignore during polling */ }
   }, [target?.type, target?.id, targetKey])
@@ -248,6 +252,10 @@ export default function MessagePane({
         msg = await channelApi.sendMessage(target.id, content, uploadAttachments)
       } else {
         msg = await channelApi.sendDMMessage(target.id, content, uploadAttachments)
+        if (target.isDraft) {
+          target.isDraft = false
+        }
+        if (onMessageSent) onMessageSent(target.id)
       }
 
       setMessages(prev => mergeMessages(prev, [msg]))
