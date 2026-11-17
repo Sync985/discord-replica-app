@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderUp, Plus, Settings, Trash2, Users, Volume2, X } from 'lucide-react'
+import { Plus, Settings, Trash2, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Modal from './Modal.jsx'
@@ -198,21 +198,9 @@ export default function ChannelSidebar({
       <div className="channel-sidebar">
         <div className="sidebar-header">
           <span className="server-name">Direct Messages</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            {onOpenSettings && (
-              <button
-                className="icon-btn"
-                title="Direct Message Settings Console"
-                aria-label="Direct Message Settings Console"
-                onClick={() => onOpenSettings('dm', 'dm-nickname')}
-              >
-                <Settings aria-hidden="true" size={18} />
-              </button>
-            )}
-            <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
-              <Plus aria-hidden="true" size={18} />
-            </button>
-          </div>
+          <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
+            <Plus aria-hidden="true" size={18} />
+          </button>
         </div>
         <div className="sidebar-content">
           <div className="sidebar-section-label"><span>Conversations</span></div>
@@ -237,31 +225,6 @@ export default function ChannelSidebar({
             <div style={{ padding: '16px', fontSize: 13, color: 'var(--text-muted)' }}>
               No conversations yet. Use New DM to start a conversation.
             </div>
-          )}
-
-          <div style={{ height: 16 }} />
-          <div className="sidebar-section-label"><span>Management Console</span></div>
-          {onOpenSettings && (
-            <>
-              <div
-                className="channel-item"
-                onClick={() => onOpenSettings('dm', 'folder-upload')}
-              >
-                <span className="ch-prefix">
-                  <FolderUp aria-hidden="true" size={18} />
-                </span>
-                <span>Folder Upload Manager</span>
-              </div>
-              <div
-                className="channel-item"
-                onClick={() => onOpenSettings('dm', 'dm-nickname')}
-              >
-                <span className="ch-prefix">
-                  <Settings aria-hidden="true" size={18} />
-                </span>
-                <span>Contact Nicknames Console</span>
-              </div>
-            </>
           )}
         </div>
 
@@ -361,38 +324,7 @@ export default function ChannelSidebar({
         )}
 
         <div style={{ height: 16 }} />
-        <div className="sidebar-section-label"><span>Server Management</span></div>
-        {onOpenSettings && (
-          <>
-            <div
-              className="channel-item"
-              onClick={() => onOpenSettings('server', 'server-name')}
-            >
-              <span className="ch-prefix">
-                <Settings aria-hidden="true" size={18} />
-              </span>
-              <span>Server Settings Console</span>
-            </div>
-            <div
-              className="channel-item"
-              onClick={() => onOpenSettings('server', 'folder-upload')}
-            >
-              <span className="ch-prefix">
-                <FolderUp aria-hidden="true" size={18} />
-              </span>
-              <span>Folder Upload Manager</span>
-            </div>
-            <div
-              className="channel-item"
-              onClick={() => onOpenSettings('server', 'members-nickname')}
-            >
-              <span className="ch-prefix">
-                <Users aria-hidden="true" size={18} />
-              </span>
-              <span>Members & Nicknames</span>
-            </div>
-          </>
-        )}
+        <div className="sidebar-section-label"><span>Server</span></div>
         <div className="channel-item" onClick={onLeave}>
           <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
             <X aria-hidden="true" size={18} />
