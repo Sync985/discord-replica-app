@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LogOut } from 'lucide-react'
 import { useAuth } from '../AuthContext.jsx'
 import { serverApi } from '../api.js'
 import ServerRail from '../components/ServerRail.jsx'
@@ -87,6 +88,7 @@ export default function MainApp() {
         target={selectedTarget}
         onStartVoice={startVoiceCall}
         activeVoiceTarget={voiceTarget}
+        serverID={selectedServerID}
       />
       {voiceTarget && (
         <VoiceCall
@@ -110,6 +112,7 @@ export default function MainApp() {
 }
 
 function UserPanel({ user, status, onLogout }) {
+  const displayName = user?.discordName || user?.fullName || user?.email || '?'
   return (
     <div
       style={{
@@ -129,16 +132,16 @@ function UserPanel({ user, status, onLogout }) {
       <Avatar name={user?.email ?? '?'} size={32} status={status} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-white)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {user?.email}
+          {displayName}
         </div>
       </div>
       <button
         className="logout-btn"
         title="Log out"
+        aria-label="Log out"
         onClick={onLogout}
-        style={{ fontSize: 16 }}
       >
-        ⏏
+        <LogOut aria-hidden="true" size={18} />
       </button>
     </div>
   )

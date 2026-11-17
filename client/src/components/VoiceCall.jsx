@@ -16,6 +16,48 @@ function RemoteAudio({ stream }) {
   return <audio ref={audioRef} autoPlay playsInline />
 }
 
+function useDraggable() {
+  const panelRef = useRef(null)
+  const dragState = useRef({ dragging: false, offsetX: 0, offsetY: 0 })
+
+  const onMouseDown = useCallback(e => {
+    if (e.target.closest('button') || e.target.closest('input') || e.target.closest('textarea')) return
+    const panel = panelRef.current
+    if (!panel) return
+
+    const rect = panel.getBoundingClientRect()
+    dragState.current = {
+      dragging: true,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+    }
+
+    const onMouseMove = ev => {
+      if (!dragState.current.dragging) return
+      const x = ev.clientX - dragState.current.offsetX
+      const y = ev.clientY - dragState.current.offsetY
+      const maxX = window.innerWidth - panel.offsetWidth
+      const maxY = window.innerHeight - panel.offsetHeight
+      panel.style.left = `${Math.max(0, Math.min(x, maxX))}px`
+      panel.style.top = `${Math.max(0, Math.min(y, maxY))}px`
+      panel.style.right = 'auto'
+      panel.style.bottom = 'auto'
+      panel.style.transform = 'none'
+    }
+
+    const onMouseUp = () => {
+      dragState.current.dragging = false
+      document.removeEventListener('mousemove', onMouseMove)
+      document.removeEventListener('mouseup', onMouseUp)
+    }
+
+    document.addEventListener('mousemove', onMouseMove)
+    document.addEventListener('mouseup', onMouseUp)
+  }, [])
+
+  return { panelRef, onMouseDown }
+}
+
 export default function VoiceCall({ target, onClose }) {
   const { user, socket } = useAuth()
   const [status, setStatus] = useState('idle')
@@ -32,6 +74,8 @@ export default function VoiceCall({ target, onClose }) {
   const onCloseRef = useRef(onClose)
   mutedRef.current = muted
   onCloseRef.current = onClose
+  const { panelRef, onMouseDown } = useDraggable()
+
   const addParticipant = useCallback(participant => {
     if (!participant?.socketID) return
     setParticipants(current => [
@@ -320,8 +364,12 @@ export default function VoiceCall({ target, onClose }) {
         : 'Not connected'
 
   return (
-    <section className="voice-call-panel" aria-label={`${target.name} voice call`}>
-      <header className="voice-call-header">
+    <section
+      ref={panelRef}
+      className="voice-call-panel"
+      aria-label={`${target.name} voice call`}
+    >
+      <header className="voice-call-header" onMouseDown={onMouseDown} style={{ cursor: 'grab' }}>
         <div>
           <strong>{target.name}</strong>
           <span>{statusText}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MessageCircle, Plus, Search } from 'lucide-react'
 import { serverApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
@@ -80,7 +81,7 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
         className={`tooltip-wrapper dm-icon ${selectedServerID === null ? 'active' : ''}`}
         onClick={onSelectDM}
       >
-        💬
+        <MessageCircle aria-hidden="true" size={22} />
         <span className="tooltip">Direct Messages</span>
       </div>
 
@@ -102,13 +103,13 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
 
       {/* Add server */}
       <div className="tooltip-wrapper add-server-btn" onClick={() => setShowCreate(true)}>
-        +
+        <Plus aria-hidden="true" size={22} />
         <span className="tooltip">Create a Server</span>
       </div>
 
       {/* Join server */}
-      <div className="tooltip-wrapper add-server-btn" style={{ fontSize: 18 }} onClick={() => setShowJoin(true)}>
-        🔍
+      <div className="tooltip-wrapper add-server-btn" onClick={() => setShowJoin(true)}>
+        <Search aria-hidden="true" size={20} />
         <span className="tooltip">Join a Server</span>
       </div>
 

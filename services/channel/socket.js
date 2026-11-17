@@ -290,6 +290,25 @@ export function attachChannelSocketHandlers(io) {
 
     socket.on("voice:leave", () => leaveVoice(socket));
 
+    socket.on("voice:presence", (request, acknowledge) => {
+      const reply = typeof acknowledge === "function" ? acknowledge : () => {};
+      if (
+        !request ||
+        !["channel", "dm"].includes(request.type) ||
+        typeof request.id !== "string" ||
+        !request.id.trim()
+      ) {
+        reply({ ok: false, error: "A valid voice channel or conversation is required." });
+        return;
+      }
+      const room = `voice:${roomName(request.type, request.id)}`;
+      const participants = voiceRooms.get(room);
+      reply({
+        ok: true,
+        participants: participants ? [...participants.values()] : [],
+      });
+    });
+
     socket.on("voice:mute", (request, acknowledge) => {
       const reply = typeof acknowledge === "function" ? acknowledge : () => {};
       const room = socket.data.voiceRoom;

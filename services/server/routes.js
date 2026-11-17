@@ -78,6 +78,16 @@ router.get("/servers/:serverID/members", requireAuth, async (req, res) => {
   res.json(await listMembers(req.params.serverID));
 });
 
+router.get("/servers/:serverID/members/:email", requireAuth, async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  const members = await listMembers(req.params.serverID);
+  const member = members.find(m => m.email === req.params.email.toLowerCase());
+  if (!member) {
+    throw new HttpError(404, "Member not found in this server.");
+  }
+  res.json(member);
+});
+
 router.post("/servers/:serverID/members", requireAuth, async (req, res) => {
   res.status(201).json(
     await joinServer(req.params.serverID, req.auth.email),

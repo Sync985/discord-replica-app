@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { channelApi } from '../api.js'
+import { Plus, Trash2, Volume2, X } from 'lucide-react'
+import { channelApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Modal from './Modal.jsx'
 import Avatar from './Avatar.jsx'
+import VoicePresence from './VoicePresence.jsx'
 
 export default function ChannelSidebar({
   serverID,
@@ -17,6 +19,7 @@ export default function ChannelSidebar({
   const { user, socket, presence } = useAuth()
   const [channels, setChannels]             = useState([])
   const [conversations, setConversations]   = useState([])
+  const [dmNames, setDmNames]               = useState({})
   const [showCreateCh, setShowCreateCh]     = useState(false)
   const [showNewDM, setShowNewDM]           = useState(false)
   const [chForm, setChForm]                 = useState({ channelName: '', channelType: 'text' })
@@ -32,6 +35,33 @@ export default function ChannelSidebar({
     try { setConversations(await channelApi.listConversations()) }
     catch { setConversations([]) }
   }
+
+  // Resolve display names for DM participants
+  useEffect(() => {
+    if (serverID || conversations.length === 0) return
+    const emailsToResolve = new Set()
+    conversations.forEach(conv => {
+      const otherEmail = conv.participantEmails?.find(e => e !== user?.email) ?? null
+      if (otherEmail && !dmNames[otherEmail]) {
+        emailsToResolve.add(otherEmail)
+      }
+    })
+    if (emailsToResolve.size === 0) return
+
+    Promise.all(
+      [...emailsToResolve].map(email =>
+        userApi.getProfile(email)
+          .then(profile => ({ email, name: profile.discordName || profile.fullName || email }))
+          .catch(() => ({ email, name: email }))
+      )
+    ).then(results => {
+      setDmNames(prev => {
+        const next = { ...prev }
+        results.forEach(({ email, name }) => { next[email] = name })
+        return next
+      })
+    })
+  }, [conversations, serverID, user?.email])
 
   useEffect(() => {
     if (!serverID) { loadConversations(); return }
@@ -122,7 +152,14 @@ export default function ChannelSidebar({
       await loadConversations()
       setShowNewDM(false)
       setDmEmail('')
-      onSelect({ type: 'dm', id: conv._id, name: email })
+      // Resolve the name for the new DM participant
+      let displayName = email
+      try {
+        const profile = await userApi.getProfile(email)
+        displayName = profile.discordName || profile.fullName || email
+        setDmNames(prev => ({ ...prev, [email]: displayName }))
+      } catch { /* use email as fallback */ }
+      onSelect({ type: 'dm', id: conv._id, name: displayName })
     } catch (err) { setError(err.message) }
   }
 
@@ -132,28 +169,31 @@ export default function ChannelSidebar({
       <div className="channel-sidebar">
         <div className="sidebar-header">
           <span className="server-name">Direct Messages</span>
-          <button className="icon-btn" title="New DM" onClick={() => setShowNewDM(true)}>+</button>
+          <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
+            <Plus aria-hidden="true" size={18} />
+          </button>
         </div>
         <div className="sidebar-content">
           {conversations.map(conv => {
             const otherEmail = conv.participantEmails?.find(e => e !== user?.email) ?? conv._id
+            const displayName = dmNames[otherEmail] || otherEmail
             const isActive = selectedTarget?.id === conv._id
             return (
               <div
                 key={conv._id}
                 className={`dm-item ${isActive ? 'active' : ''}`}
-                onClick={() => onSelect({ type: 'dm', id: conv._id, name: otherEmail })}
+                onClick={() => onSelect({ type: 'dm', id: conv._id, name: displayName })}
               >
                 <Avatar name={otherEmail} size={28} status={presence[otherEmail] ?? 'offline'} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {otherEmail}
+                  {displayName}
                 </span>
               </div>
             )
           })}
           {conversations.length === 0 && (
             <div style={{ padding: '16px', fontSize: 13, color: 'var(--text-muted)' }}>
-              No conversations yet. Start one with +
+              No conversations yet. Use New DM to start a conversation.
             </div>
           )}
         </div>
@@ -189,42 +229,50 @@ export default function ChannelSidebar({
         <div className="sidebar-section-label">
           <span>Channels</span>
           {isCreator && (
-            <button title="Add channel" onClick={() => setShowCreateCh(true)}>+</button>
+            <button title="Add channel" aria-label="Add channel" onClick={() => setShowCreateCh(true)}>
+              <Plus aria-hidden="true" size={16} />
+            </button>
           )}
         </div>
         {channels.map(ch => {
           const isActive = selectedTarget?.id === ch.channelID
           return (
-            <div
-              key={ch.channelID}
-              className={`channel-item ${isActive ? 'active' : ''}`}
-              onClick={() => onSelect(ch.channelType === 'voice'
-                ? {
-                    type: 'voice',
-                    roomType: 'channel',
-                    id: ch.channelID,
-                    name: ch.channelName,
-                    serverID,
-                  }
-                : { type: 'channel', id: ch.channelID, name: ch.channelName })}
-            >
-              <span className="ch-prefix">{ch.channelType === 'voice' ? '🔊' : '#'}</span>
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {ch.channelName}
-              </span>
-              {isCreator && (
-                <button
-                  type="button"
-                  title={`Delete ${ch.channelName}`}
-                  aria-label={`Delete ${ch.channelName}`}
-                  onClick={event => {
-                    event.stopPropagation()
-                    deleteChannel(ch)
-                  }}
-                  style={{ color: 'var(--danger)', padding: '0 4px' }}
-                >
-                  ×
-                </button>
+            <div key={ch.channelID}>
+              <div
+                className={`channel-item ${isActive ? 'active' : ''}`}
+                onClick={() => onSelect(ch.channelType === 'voice'
+                  ? {
+                      type: 'voice',
+                      roomType: 'channel',
+                      id: ch.channelID,
+                      name: ch.channelName,
+                      serverID,
+                    }
+                  : { type: 'channel', id: ch.channelID, name: ch.channelName })}
+              >
+                <span className="ch-prefix">
+                  {ch.channelType === 'voice' ? <Volume2 aria-hidden="true" size={18} /> : '#'}
+                </span>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {ch.channelName}
+                </span>
+                {isCreator && (
+                  <button
+                    type="button"
+                    title={`Delete ${ch.channelName}`}
+                    aria-label={`Delete ${ch.channelName}`}
+                    onClick={event => {
+                      event.stopPropagation()
+                      deleteChannel(ch)
+                    }}
+                    style={{ color: 'var(--danger)', padding: '0 4px' }}
+                  >
+                    <Trash2 aria-hidden="true" size={16} />
+                  </button>
+                )}
+              </div>
+              {ch.channelType === 'voice' && (
+                <VoicePresence channelID={ch.channelID} roomType="channel" />
               )}
             </div>
           )
@@ -238,12 +286,16 @@ export default function ChannelSidebar({
         <div style={{ height: 16 }} />
         <div className="sidebar-section-label"><span>Server</span></div>
         <div className="channel-item" onClick={onLeave}>
-          <span className="ch-prefix" style={{ color: 'var(--danger)' }}>✕</span>
+          <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
+            <X aria-hidden="true" size={18} />
+          </span>
           <span style={{ color: 'var(--danger)' }}>Leave Server</span>
         </div>
         {isCreator && (
           <div className="channel-item" onClick={onDeleteServer}>
-            <span className="ch-prefix" style={{ color: 'var(--danger)' }}>🗑</span>
+            <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
+              <Trash2 aria-hidden="true" size={18} />
+            </span>
             <span style={{ color: 'var(--danger)' }}>Delete Server</span>
           </div>
         )}

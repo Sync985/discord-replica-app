@@ -41,6 +41,7 @@ export const authApi = {
 export const userApi = {
   list:   ()             => request('user', 'GET',    '/users'),
   get:    (email)        => request('user', 'GET',    `/users/${encodeURIComponent(email)}`),
+  getProfile: (email)    => request('user', 'GET',    `/users/${encodeURIComponent(email)}/profile`),
   update: (email, data)  => request('user', 'PATCH',  `/users/${encodeURIComponent(email)}`, data),
   delete: (email)        => request('user', 'DELETE', `/users/${encodeURIComponent(email)}`),
 }
@@ -54,6 +55,7 @@ export const serverApi = {
   update:        (id, data)       => request('server', 'PATCH',  `/servers/${id}`, data),
   delete:        (id)             => request('server', 'DELETE', `/servers/${id}`),
   listMembers:   (id)             => request('server', 'GET',    `/servers/${id}/members`),
+  getMember:     (id, email)      => request('server', 'GET',    `/servers/${id}/members/${encodeURIComponent(email)}`),
   join:          (id)       => request('server', 'POST',   `/servers/${id}/members`),
   leave:         (id)             => request('server', 'DELETE', `/servers/${id}/members/me`),
   kickMember:    (id, email)      => request('server', 'DELETE', `/servers/${id}/members/${encodeURIComponent(email)}`),

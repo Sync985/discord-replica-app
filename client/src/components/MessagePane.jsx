@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FileText, MessageCircle, Paperclip, Pencil, Send, Trash2, Volume2, X } from 'lucide-react'
 import { channelApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
+import UserProfilePanel from './UserProfilePanel.jsx'
 import { formatDateTime, autoResize } from '../utils.js'
 
 const MAX_ATTACHMENTS = 10
@@ -76,7 +78,7 @@ function mergeMessages(current, incoming) {
   )
 }
 
-export default function MessagePane({ target, onStartVoice, activeVoiceTarget }) {
+export default function MessagePane({ target, onStartVoice, activeVoiceTarget, serverID }) {
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
   const { user, socket } = useAuth()
   const [messages, setMessages] = useState([])
@@ -88,6 +90,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
   const [attachments, setAttachments] = useState([])
   const [processingAttachments, setProcessingAttachments] = useState(false)
   const [sending, setSending] = useState(false)
+  const [profileTarget, setProfileTarget] = useState(null)
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -304,7 +307,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
   if (!target) {
     return (
       <div className="welcome-screen">
-        <span style={{ fontSize: 56 }}>💬</span>
+        <MessageCircle className="welcome-icon" aria-hidden="true" size={56} />
         <h2>Select a channel or conversation</h2>
         <p>Pick something from the sidebar to start chatting.</p>
       </div>
@@ -315,11 +318,11 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
     return (
       <div className="message-area">
         <div className="message-area-header">
-          <span className="ch-icon">🔊</span>
+          <span className="ch-icon"><Volume2 aria-hidden="true" size={20} /></span>
           <span>{target.name}</span>
         </div>
         <div className="voice-channel-intro">
-          <span aria-hidden="true">🔊</span>
+          <Volume2 aria-hidden="true" size={48} />
           <h2>{target.name}</h2>
           <p>Join the voice chat to talk with everyone in this channel.</p>
         </div>
@@ -335,7 +338,9 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
     <div className="message-area">
       {/* Header */}
       <div className="message-area-header">
-        <span className="ch-icon">{target.type === 'channel' ? '#' : '💬'}</span>
+        <span className="ch-icon">
+          {target.type === 'channel' ? '#' : <MessageCircle aria-hidden="true" size={20} />}
+        </span>
         <span>{target.name}</span>
         {target.type === 'dm' && (
           <button
@@ -359,7 +364,12 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
             const isEditing = editingId === msg._id
             return (
               <div key={msg._id} className="message-group">
-                <Avatar name={msg.authorEmail} size={40} />
+                <div
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setProfileTarget(msg.authorEmail)}
+                >
+                  <Avatar name={msg.authorEmail} size={40} />
+                </div>
                 <div className="msg-body">
                   <div className="msg-header">
                     <span className="msg-author">{msg.authorEmail}</span>
@@ -410,8 +420,12 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
                 </div>
                 {isMe && !isEditing && (
                   <div className="msg-actions">
-                    <button title="Edit" onClick={() => { setEditingId(msg._id); setEditText(msg.content) }}>✏️</button>
-                    <button className="delete-btn" title="Delete" onClick={() => deleteMsg(msg._id)}>🗑️</button>
+                    <button title="Edit" aria-label="Edit message" onClick={() => { setEditingId(msg._id); setEditText(msg.content) }}>
+                      <Pencil aria-hidden="true" size={14} />
+                    </button>
+                    <button className="delete-btn" title="Delete" aria-label="Delete message" onClick={() => deleteMsg(msg._id)}>
+                      <Trash2 aria-hidden="true" size={14} />
+                    </button>
                   </div>
                 )}
               </div>
@@ -436,7 +450,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
               <div className="attachment-preview" key={attachment.id}>
                 {attachment.isImage
                   ? <img src={attachment.previewUrl} alt={attachment.name} />
-                  : <span className="file-preview-icon">📄</span>}
+                  : <FileText className="file-preview-icon" aria-hidden="true" size={28} />}
                 <div className="attachment-preview-info">
                   <span className="attachment-name" title={attachment.path || attachment.name}>
                     {attachment.path || attachment.name}
@@ -451,7 +465,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
                   className="remove-attachment"
                   onClick={() => removeAttachment(attachment.id)}
                   aria-label={`Remove ${attachment.name}`}
-                >×</button>
+                ><X aria-hidden="true" size={14} /></button>
               </div>
             ))}
           </div>
@@ -475,7 +489,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
             aria-label="Attach files"
             disabled={processingAttachments || sending}
             onClick={() => fileInputRef.current?.click()}
-          >＋</button>
+          ><Paperclip aria-hidden="true" size={18} /></button>
           <textarea
             ref={inputRef}
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}
@@ -489,9 +503,17 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget })
             disabled={(!input.trim() && !attachments.length) || processingAttachments || sending}
             onClick={sendMessage}
             title="Send"
-          >{sending ? '…' : '➤'}</button>
+          >{sending ? '…' : <Send aria-hidden="true" size={18} />}</button>
         </div>
       </div>
+
+      {profileTarget && (
+        <UserProfilePanel
+          email={profileTarget}
+          serverID={target?.type === 'channel' ? serverID : null}
+          onClose={() => setProfileTarget(null)}
+        />
+      )}
     </div>
   )
 }

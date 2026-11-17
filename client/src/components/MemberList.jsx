@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { serverApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
+import UserProfilePanel from './UserProfilePanel.jsx'
 
 export default function MemberList({ serverID, isCreator }) {
   const { socket, presence } = useAuth()
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(false)
+  const [profileTarget, setProfileTarget] = useState(null)
 
   useEffect(() => {
     if (!serverID) return
@@ -35,12 +37,24 @@ export default function MemberList({ serverID, isCreator }) {
       <h3>Members — {members.length}</h3>
       {loading && <div className="loading">Loading…</div>}
       {members.map(m => (
-        <div key={m.email} className="member-entry">
+        <div
+          key={m.email}
+          className="member-entry"
+          onClick={() => setProfileTarget(m.email)}
+        >
           <Avatar name={m.nickName || m.email} size={32} status={presence[m.email] ?? 'offline'} />
           <div className="member-name">{m.nickName || m.email}</div>
           {m.isCreator && <span className="member-badge">Owner</span>}
         </div>
       ))}
+
+      {profileTarget && (
+        <UserProfilePanel
+          email={profileTarget}
+          serverID={serverID}
+          onClose={() => setProfileTarget(null)}
+        />
+      )}
     </div>
   )
 }

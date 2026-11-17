@@ -20,6 +20,27 @@ export async function getUser(email) {
   return user;
 }
 
+export async function getUserProfile(email) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, fullName: true, phoneNum: true, country: true },
+  });
+  if (!user) {
+    throw new HttpError(404, "User not found.");
+  }
+  const account = await prisma.userAccount.findUnique({
+    where: { email },
+    select: { discordName: true, userDescription: true, avatarURL: true, idTag: true },
+  });
+  return {
+    ...user,
+    discordName: account?.discordName ?? "",
+    userDescription: account?.userDescription ?? "",
+    avatarURL: account?.avatarURL ?? "",
+    idTag: account?.idTag ?? "",
+  };
+}
+
 export async function updateUser(email, input) {
   const data = {};
   for (const field of ["fullName", "phoneNum", "country"]) {

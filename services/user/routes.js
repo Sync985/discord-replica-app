@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { HttpError, requireAuth } from "../common/http.js";
-import { deleteUser, getUser, listUsers, updateUser } from "./service.js";
+import { deleteUser, getUser, getUserProfile, listUsers, updateUser } from "./service.js";
 
 const router = Router();
 router.serviceName = "User";
@@ -12,6 +12,10 @@ router.get("/users", async (req, res) => {
 
 router.get("/users/:email", async (req, res) => {
   res.json(await getUser(req.params.email.toLowerCase()));
+});
+
+router.get("/users/:email/profile", async (req, res) => {
+  res.json(await getUserProfile(req.params.email.toLowerCase()));
 });
 
 router.patch("/users/:email", async (req, res) => {
