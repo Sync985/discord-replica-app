@@ -378,8 +378,8 @@ export default function MessagePane({
           {target.type === 'channel' ? '#' : <MessageCircle aria-hidden="true" size={20} />}
         </span>
         <span style={{ fontWeight: 600 }}>{target.name}</span>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-          {target.type === 'dm' && (
+        {target.type === 'dm' && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
             <button
               type="button"
               className="voice-call-start-btn"
@@ -389,18 +389,19 @@ export default function MessagePane({
             >
               {isInVoiceCall ? 'In voice call' : 'Voice call'}
             </button>
-          )}
-          {onOpenSettings && (
-            <button
-              type="button"
-              className="icon-btn"
-              title={target.type === 'channel' ? 'Server Settings & Folder Upload Console' : 'DM Settings & Folder Upload Console'}
-              onClick={() => onOpenSettings(target.type === 'channel' ? 'server' : 'dm')}
-            >
-              <Settings size={18} />
-            </button>
-          )}
-        </div>
+            {onOpenSettings && (
+              <button
+                type="button"
+                className="icon-btn"
+                title="Direct Message Settings Console"
+                aria-label="Direct Message Settings Console"
+                onClick={() => onOpenSettings('dm')}
+              >
+                <Settings size={18} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Message list */}
