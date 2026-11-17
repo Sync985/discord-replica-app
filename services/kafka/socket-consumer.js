@@ -1,9 +1,11 @@
 import { Kafka } from "kafkajs";
+import { Message } from "../mongo/models.js";
 import {
   addChannelTopic,
   addServerTopic,
   deleteChannelTopic,
   deleteServerTopic,
+  memberNicknameChangeTopic,
   messageSentTopic,
   serverDeleteMemberTopic,
 } from "./topics.js";
@@ -15,6 +17,7 @@ const socketTopics = [
   addServerTopic,
   deleteServerTopic,
   serverDeleteMemberTopic,
+  memberNicknameChangeTopic,
 ];
 
 export function relaySocketEvent(io, event) {
@@ -23,7 +26,9 @@ export function relaySocketEvent(io, event) {
       ? { type: "dm", id: event.message.conversationID.toString() }
       : event.message?.channelID
         ? { type: "channel", id: event.message.channelID }
-        : null
+        : event.serverID
+          ? { type: "server", id: event.serverID }
+          : null
   );
   if (
     typeof room?.type !== "string" ||
@@ -46,6 +51,17 @@ export function relaySocketEvent(io, event) {
     targetRooms.push(`user:${event.targetEmail}`);
   }
   io.to(targetRooms).emit(eventName, event);
+
+  if (event.eventType === "server.nickname-changed" && event.serverID) {
+    io.to(`server:${event.serverID}`).emit("message:event", {
+      eventType: "message.author-updated",
+      serverID: event.serverID,
+      authorEmail: event.targetEmail,
+      nickName: event.nickName,
+      authorNickName: event.nickName,
+      authorName: event.nickName,
+    });
+  }
 }
 
 export function startMessageEventConsumer(io, brokers) {
@@ -64,6 +80,17 @@ export function startMessageEventConsumer(io, brokers) {
 
     try {
       const event = JSON.parse(message.value.toString());
+      if (
+        event.eventType === "server.nickname-changed" &&
+        event.serverID &&
+        event.targetEmail &&
+        event.nickName
+      ) {
+        await Message.updateMany(
+          { serverID: event.serverID, authorEmail: event.targetEmail },
+          { $set: { authorNickName: event.nickName, authorName: event.nickName } }
+        ).catch((err) => console.error("Error updating message records in consumer:", err));
+      }
       relaySocketEvent(io, event);
     } catch (error) {
       console.error("Kafka message event could not be decoded:", error);

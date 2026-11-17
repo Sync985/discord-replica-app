@@ -1155,6 +1155,46 @@ input, textarea {
   word-break: break-word;
 }
 
+.user-profile-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--accent);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(88, 101, 242, .1);
+  transition: background .15s;
+}
+
+.user-profile-edit-btn:hover {
+  background: rgba(88, 101, 242, .25);
+  color: #fff;
+}
+
+.nickname-edit-box {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nickname-edit-box input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text-white);
+}
+
+.nickname-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .user-profile-error {
   padding: 16px 0;
   color: var(--text-muted);

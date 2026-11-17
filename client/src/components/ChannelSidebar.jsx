@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Volume2, X } from 'lucide-react'
-import { channelApi, userApi } from '../api.js'
+import { Pencil, Plus, Trash2, Volume2, X } from 'lucide-react'
+import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Modal from './Modal.jsx'
 import Avatar from './Avatar.jsx'
@@ -22,6 +22,10 @@ export default function ChannelSidebar({
   const [dmNames, setDmNames]               = useState({})
   const [showCreateCh, setShowCreateCh]     = useState(false)
   const [showNewDM, setShowNewDM]           = useState(false)
+  const [showEditServer, setShowEditServer] = useState(false)
+  const [showEditNick, setShowEditNick]     = useState(false)
+  const [serverNameInput, setServerNameInput] = useState('')
+  const [nickInput, setNickInput]           = useState('')
   const [chForm, setChForm]                 = useState({ channelName: '', channelType: 'text' })
   const [dmEmail, setDmEmail]               = useState('')
   const [error, setError]                   = useState('')
@@ -134,6 +138,26 @@ export default function ChannelSidebar({
     } catch (err) { setError(err.message) }
   }
 
+  async function updateServerName() {
+    const trimmed = serverNameInput.trim()
+    if (!trimmed) return
+    try {
+      setError('')
+      await serverApi.update(serverID, { serverName: trimmed })
+      setShowEditServer(false)
+    } catch (err) { setError(err.message) }
+  }
+
+  async function updateMyNickname() {
+    const trimmed = nickInput.trim()
+    if (!trimmed) return
+    try {
+      setError('')
+      await serverApi.updateMemberNickname(serverID, user.email, trimmed)
+      setShowEditNick(false)
+    } catch (err) { setError(err.message) }
+  }
+
   async function deleteChannel(channel) {
     if (!confirm(`Delete #${channel.channelName}? This cannot be undone.`)) return
     try {
@@ -224,6 +248,18 @@ export default function ChannelSidebar({
     <div className="channel-sidebar">
       <div className="sidebar-header">
         <span className="server-name">{serverName}</span>
+        <button
+          className="icon-btn"
+          title="Edit server name"
+          aria-label="Edit server name"
+          onClick={() => {
+            setServerNameInput(serverName || '')
+            setShowEditServer(true)
+            setError('')
+          }}
+        >
+          <Pencil aria-hidden="true" size={16} />
+        </button>
       </div>
       <div className="sidebar-content">
         <div className="sidebar-section-label">
@@ -285,6 +321,32 @@ export default function ChannelSidebar({
 
         <div style={{ height: 16 }} />
         <div className="sidebar-section-label"><span>Server</span></div>
+        <div
+          className="channel-item"
+          onClick={() => {
+            setNickInput('')
+            setShowEditNick(true)
+            setError('')
+          }}
+        >
+          <span className="ch-prefix">
+            <Pencil aria-hidden="true" size={18} />
+          </span>
+          <span>Change Server Nickname</span>
+        </div>
+        <div
+          className="channel-item"
+          onClick={() => {
+            setServerNameInput(serverName || '')
+            setShowEditServer(true)
+            setError('')
+          }}
+        >
+          <span className="ch-prefix">
+            <Pencil aria-hidden="true" size={18} />
+          </span>
+          <span>Edit Server Name</span>
+        </div>
         <div className="channel-item" onClick={onLeave}>
           <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
             <X aria-hidden="true" size={18} />
@@ -300,6 +362,42 @@ export default function ChannelSidebar({
           </div>
         )}
       </div>
+
+      {showEditServer && (
+        <Modal title="Edit Server Name" onClose={() => { setShowEditServer(false); setError('') }}>
+          {error && <div className="error-msg">{error}</div>}
+          <label>Server Name</label>
+          <input
+            value={serverNameInput}
+            onChange={e => setServerNameInput(e.target.value)}
+            placeholder="My Cool Server"
+            autoFocus
+            onKeyDown={e => e.key === 'Enter' && updateServerName()}
+          />
+          <div className="modal-actions">
+            <button className="btn-ghost" onClick={() => { setShowEditServer(false); setError('') }}>Cancel</button>
+            <button className="btn-confirm" onClick={updateServerName}>Save</button>
+          </div>
+        </Modal>
+      )}
+
+      {showEditNick && (
+        <Modal title="Change My Server Nickname" onClose={() => { setShowEditNick(false); setError('') }}>
+          {error && <div className="error-msg">{error}</div>}
+          <label>Server Nickname</label>
+          <input
+            value={nickInput}
+            onChange={e => setNickInput(e.target.value)}
+            placeholder="Enter nickname in this server"
+            autoFocus
+            onKeyDown={e => e.key === 'Enter' && updateMyNickname()}
+          />
+          <div className="modal-actions">
+            <button className="btn-ghost" onClick={() => { setShowEditNick(false); setError('') }}>Cancel</button>
+            <button className="btn-confirm" onClick={updateMyNickname}>Save</button>
+          </div>
+        </Modal>
+      )}
 
       {showCreateCh && (
         <Modal title="Create Channel" onClose={() => { setShowCreateCh(false); setError('') }}>

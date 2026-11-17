@@ -4,6 +4,7 @@ export const deleteServerTopic = "delete-server";
 export const serverDeleteMemberTopic = "server-delete-member";
 export const addChannelTopic = "add-channel";
 export const deleteChannelTopic = "delete-channel";
+export const memberNicknameChangeTopic = "member-nickname-change";
 
 export const messageTopics = [
     {
@@ -49,7 +50,7 @@ export const channelTopics = [
 ]
 export const serverTopics = [
     {
-        topic: "member-nickname-change"
+        topic: memberNicknameChangeTopic
     },
     {
         topic: "server-add-member"

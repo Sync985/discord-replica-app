@@ -56,6 +56,7 @@ export const serverApi = {
   delete:        (id)             => request('server', 'DELETE', `/servers/${id}`),
   listMembers:   (id)             => request('server', 'GET',    `/servers/${id}/members`),
   getMember:     (id, email)      => request('server', 'GET',    `/servers/${id}/members/${encodeURIComponent(email)}`),
+  updateMemberNickname: (id, email, nickName) => request('server', 'PATCH', `/servers/${id}/members/${encodeURIComponent(email)}/nickname`, { nickName }),
   join:          (id)       => request('server', 'POST',   `/servers/${id}/members`),
   leave:         (id)             => request('server', 'DELETE', `/servers/${id}/members/me`),
   kickMember:    (id, email)      => request('server', 'DELETE', `/servers/${id}/members/${encodeURIComponent(email)}`),

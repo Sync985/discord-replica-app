@@ -10,11 +10,13 @@ import {
   listServersByUser,
   searchServersByName,
   removeMember,
+  updateMemberNickname,
   updateServer,
 } from "./service.js";
 import {
   addServerTopic,
   deleteServerTopic,
+  memberNicknameChangeTopic,
   serverDeleteMemberTopic,
 } from "../kafka/topics.js";
 
@@ -52,8 +54,19 @@ router.get("/servers/:serverID", async (req, res) => {
 });
 
 router.patch("/servers/:serverID", requireAuth, async (req, res) => {
-  await requireServerCreator(req.params.serverID, req.auth.email);
-  res.json(await updateServer(req.params.serverID, req.body));
+  await requireServerMember(req.params.serverID, req.auth.email);
+  const server = await updateServer(req.params.serverID, req.body);
+  await req.app.locals.publishServerEvent(
+    addServerTopic,
+    "server.updated",
+    {
+      room: { type: "server", id: req.params.serverID },
+      serverID: req.params.serverID,
+      server,
+    },
+    req.params.serverID,
+  );
+  res.json(server);
 });
 
 router.delete("/servers/:serverID", requireAuth, async (req, res) => {
@@ -86,6 +99,52 @@ router.get("/servers/:serverID/members/:email", requireAuth, async (req, res) =>
     throw new HttpError(404, "Member not found in this server.");
   }
   res.json(member);
+});
+
+router.patch("/servers/:serverID/members/:email/nickname", requireAuth, async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  const targetEmail = req.params.email.toLowerCase();
+  const nickName = req.body.nickName || req.body.nickname;
+  if (!nickName || typeof nickName !== "string" || !nickName.trim()) {
+    throw new HttpError(400, "nickName is required and must be a non-empty string.");
+  }
+  const result = await updateMemberNickname(req.params.serverID, targetEmail, nickName.trim());
+  await req.app.locals.publishServerEvent(
+    memberNicknameChangeTopic,
+    "server.nickname-changed",
+    {
+      room: { type: "server", id: result.serverID },
+      serverID: result.serverID,
+      targetEmail: result.email,
+      nickName: result.nickName,
+      updatedBy: req.auth.email,
+    },
+    result.serverID,
+  );
+  res.json(result);
+});
+
+router.patch("/servers/:serverID/members/:email", requireAuth, async (req, res) => {
+  await requireServerMember(req.params.serverID, req.auth.email);
+  const targetEmail = req.params.email.toLowerCase();
+  const nickName = req.body.nickName || req.body.nickname;
+  if (!nickName || typeof nickName !== "string" || !nickName.trim()) {
+    throw new HttpError(400, "nickName is required and must be a non-empty string.");
+  }
+  const result = await updateMemberNickname(req.params.serverID, targetEmail, nickName.trim());
+  await req.app.locals.publishServerEvent(
+    memberNicknameChangeTopic,
+    "server.nickname-changed",
+    {
+      room: { type: "server", id: result.serverID },
+      serverID: result.serverID,
+      targetEmail: result.email,
+      nickName: result.nickName,
+      updatedBy: req.auth.email,
+    },
+    result.serverID,
+  );
+  res.json(result);
 });
 
 router.post("/servers/:serverID/members", requireAuth, async (req, res) => {

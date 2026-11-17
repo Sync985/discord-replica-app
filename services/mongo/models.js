@@ -55,6 +55,8 @@ const messageSchema = new Schema({
   channelID: String,
   conversationID: { type: Schema.Types.ObjectId, ref: "DirectMessageConversation" },
   authorEmail: { type: String, required: true },
+  authorNickName: String,
+  authorName: String,
   content: { type: String, required: true },
   attachments: { type: [Schema.Types.Mixed], default: [] },
   sentAt: { type: Date, default: Date.now },

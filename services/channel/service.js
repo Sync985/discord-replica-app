@@ -249,6 +249,19 @@ export async function listMessages(channelID, email, query) {
     Message.find(filter).sort({ sentAt: -1 }).skip(offset).limit(limit).lean(),
     Message.countDocuments(filter),
   ]);
+
+  // Ensure every message has the user's server name (nickname in this server)
+  const relations = await ServerRelations.findOne(
+    { serverID: channel.serverID },
+    { members: 1, _id: 0 },
+  ).lean();
+  const nickMap = new Map(relations?.members?.map((m) => [m.email, m.nickName]) || []);
+  items.forEach((item) => {
+    const currentNick = nickMap.get(item.authorEmail);
+    item.authorNickName = currentNick || item.authorNickName || item.authorEmail;
+    item.authorName = item.authorNickName;
+  });
+
   return { items, total, limit, offset };
 }
 
@@ -256,6 +269,15 @@ export async function createChannelMessage(channelID, email, content, attachment
   const channel = await getChannel(channelID);
   await assertChannelAccess(channel, email);
   const normalizedAttachments = normalizeAttachments(attachments);
+
+  // Look up member's nickname in this server
+  const relations = await ServerRelations.findOne(
+    { serverID: channel.serverID },
+    { members: 1, _id: 0 },
+  ).lean();
+  const member = relations?.members?.find((m) => m.email === email);
+  const authorNickName = member?.nickName || email;
+
   const session = await mongoose.startSession();
   let message;
   try {
@@ -265,6 +287,8 @@ export async function createChannelMessage(channelID, email, content, attachment
           serverID: channel.serverID,
           channelID,
           authorEmail: email,
+          authorNickName,
+          authorName: authorNickName,
           content: content.trim(),
           attachments: normalizedAttachments,
         }],
@@ -405,19 +429,36 @@ export async function requireConversationMember(conversationID, email, session) 
 }
 
 export async function listConversationMessages(conversationID, email) {
-  await requireConversationMember(conversationID, email);
+  const conversation = await requireConversationMember(conversationID, email);
   const { limit, offset } = pagination();
   const filter = { conversationID };
   const [items, total] = await Promise.all([
     Message.find(filter).sort({ sentAt: -1 }).skip(offset).limit(limit).lean(),
     Message.countDocuments(filter),
   ]);
-  console.log(items)
+
+  // Attach display name for each participant
+  const users = await prisma.userAccount.findMany({
+    where: { email: { in: conversation.participantEmails } },
+    select: { email: true, discordName: true },
+  }).catch(() => []);
+  const nameMap = new Map(users.map((u) => [u.email, u.discordName]));
+  items.forEach((item) => {
+    item.authorNickName = nameMap.get(item.authorEmail) || item.authorNickName || item.authorEmail;
+    item.authorName = item.authorNickName;
+  });
+
   return { items, total, limit, offset };
 }
 
 export async function createDirectMessage(conversationID, email, content, attachments = []) {
   const normalizedAttachments = normalizeAttachments(attachments);
+  const account = await prisma.userAccount.findUnique({
+    where: { email },
+    select: { discordName: true },
+  }).catch(() => null);
+  const authorNickName = account?.discordName?.trim() || email;
+
   const session = await mongoose.startSession();
   let message;
   try {
@@ -427,6 +468,8 @@ export async function createDirectMessage(conversationID, email, content, attach
         [{
           conversationID,
           authorEmail: email,
+          authorNickName,
+          authorName: authorNickName,
           content: content.trim(),
           attachments: normalizedAttachments,
         }],

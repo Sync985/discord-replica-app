@@ -22,7 +22,12 @@ export default function MemberList({ serverID, isCreator }) {
   useEffect(() => {
     if (!socket || !serverID) return
     const refreshMembers = event => {
-      if (event.serverID === serverID && event.eventType === 'server.member-left') {
+      if (event.serverID !== serverID) return
+      if (event.eventType === 'server.nickname-changed') {
+        setMembers(prev => prev.map(m =>
+          m.email === event.targetEmail ? { ...m, nickName: event.nickName } : m
+        ))
+      } else if (event.eventType === 'server.member-left') {
         serverApi.listMembers(serverID).then(setMembers).catch(() => {})
       }
     }

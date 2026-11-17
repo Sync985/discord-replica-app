@@ -1,6 +1,6 @@
 import { prisma } from "../common/prisma.js";
 import { HttpError } from "../common/http.js";
-import { ServerRelations } from "../mongo/models.js";
+import { Message, ServerRelations } from "../mongo/models.js";
 import { Prisma, PrismaClient } from "@prisma/client";
 
 export async function listServersByUser(email) {
@@ -141,4 +141,26 @@ export async function removeMember(serverID, email) {
     throw new HttpError(404, "Server member not found.");
   }
   return { email, serverID };
+}
+
+export async function updateMemberNickname(serverID, email, nickName) {
+  if (typeof nickName !== "string" || !nickName.trim()) {
+    throw new HttpError(400, "Nickname must be a non-empty string.");
+  }
+  const cleanNickName = nickName.trim();
+  const result = await ServerRelations.updateOne(
+    { serverID, "members.email": email },
+    { $set: { "members.$.nickName": cleanNickName } },
+  );
+  if (!result.matchedCount) {
+    throw new HttpError(404, "Server member not found.");
+  }
+
+  // Update all message records in MongoDB for this user in this server
+  await Message.updateMany(
+    { serverID, authorEmail: email },
+    { $set: { authorNickName: cleanNickName, authorName: cleanNickName } },
+  );
+
+  return { email, serverID, nickName: cleanNickName };
 }

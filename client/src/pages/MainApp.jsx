@@ -10,7 +10,7 @@ import Avatar from '../components/Avatar.jsx'
 import VoiceCall from '../components/VoiceCall.jsx'
 
 export default function MainApp() {
-  const { user, logout, presence } = useAuth()
+  const { user, logout, presence, socket } = useAuth()
 
   // null = DM mode, string = server ID
   const [selectedServerID, setSelectedServerID] = useState(null)
@@ -45,6 +45,18 @@ export default function MainApp() {
       setIsCreator(me?.isCreator ?? false)
     }).catch(() => {})
   }, [selectedServerID])
+
+  // Listen for server update events
+  useEffect(() => {
+    if (!socket || !selectedServerID) return
+    const onServerEvent = event => {
+      if (event?.serverID === selectedServerID && event?.eventType === 'server.updated') {
+        serverApi.get(selectedServerID).then(setServerInfo).catch(() => {})
+      }
+    }
+    socket.on('server:event', onServerEvent)
+    return () => socket.off('server:event', onServerEvent)
+  }, [socket, selectedServerID])
 
   async function leaveServer() {
     if (!confirm(`Leave "${serverInfo?.serverName}"?`)) return

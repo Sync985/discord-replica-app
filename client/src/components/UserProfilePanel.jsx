@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import { Check, Pencil, X } from 'lucide-react'
 import { userApi, serverApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
 export default function UserProfilePanel({ email, serverID, onClose }) {
-  const { presence } = useAuth()
+  const { presence, socket } = useAuth()
   const [profile, setProfile] = useState(null)
   const [serverNickname, setServerNickname] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isEditingNick, setIsEditingNick] = useState(false)
+  const [nickInput, setNickInput] = useState('')
+  const [savingNick, setSavingNick] = useState(false)
+  const [nickError, setNickError] = useState('')
 
   useEffect(() => {
     if (!email) return
@@ -27,7 +31,9 @@ export default function UserProfilePanel({ email, serverID, onClose }) {
       if (serverID) {
         try {
           const member = await serverApi.getMember(serverID, email)
-          setServerNickname(member.nickName || null)
+          const nick = member.nickName || null
+          setServerNickname(nick)
+          setNickInput(nick || '')
         } catch {
           setServerNickname(null)
         }
@@ -39,10 +45,46 @@ export default function UserProfilePanel({ email, serverID, onClose }) {
     loadProfile()
   }, [email, serverID])
 
+  // Listen for real-time nickname changes
+  useEffect(() => {
+    if (!socket || !serverID) return
+    const onServerEvent = event => {
+      if (
+        event?.eventType === 'server.nickname-changed' &&
+        event.serverID === serverID &&
+        event.targetEmail === email
+      ) {
+        setServerNickname(event.nickName)
+        setNickInput(event.nickName)
+      }
+    }
+    socket.on('server:event', onServerEvent)
+    return () => socket.off('server:event', onServerEvent)
+  }, [socket, serverID, email])
+
   if (!email) return null
 
   const status = presence[email] ?? 'offline'
   const displayName = serverNickname || profile?.discordName || profile?.fullName || email
+
+  const handleSaveNickname = async () => {
+    const trimmed = nickInput.trim()
+    if (!trimmed) {
+      setNickError('Nickname cannot be empty.')
+      return
+    }
+    setSavingNick(true)
+    setNickError('')
+    try {
+      await serverApi.updateMemberNickname(serverID, email, trimmed)
+      setServerNickname(trimmed)
+      setIsEditingNick(false)
+    } catch (err) {
+      setNickError(err.message || 'Failed to update nickname.')
+    } finally {
+      setSavingNick(false)
+    }
+  }
 
   return (
     <div className="user-profile-overlay" onClick={onClose}>
@@ -75,8 +117,62 @@ export default function UserProfilePanel({ email, serverID, onClose }) {
 
               {serverID && (
                 <div className="user-profile-section">
-                  <h4>Server Nickname</h4>
-                  <p>{serverNickname || profile.fullName || '—'}</p>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <h4>Server Nickname</h4>
+                    {!isEditingNick && (
+                      <button
+                        type="button"
+                        className="user-profile-edit-btn"
+                        onClick={() => {
+                          setNickInput(serverNickname || profile.fullName || '')
+                          setIsEditingNick(true)
+                          setNickError('')
+                        }}
+                        title="Change server name"
+                        aria-label="Change server name"
+                      >
+                        <Pencil size={13} /> Edit
+                      </button>
+                    )}
+                  </div>
+                  {isEditingNick ? (
+                    <div className="nickname-edit-box">
+                      <input
+                        type="text"
+                        value={nickInput}
+                        onChange={e => setNickInput(e.target.value)}
+                        placeholder="Enter server name"
+                        autoFocus
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') handleSaveNickname()
+                          if (e.key === 'Escape') setIsEditingNick(false)
+                        }}
+                      />
+                      {nickError && <div className="error-msg" style={{ padding: '4px 8px', fontSize: 12, margin: '4px 0' }}>{nickError}</div>}
+                      <div className="nickname-edit-actions">
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          style={{ padding: '4px 10px', fontSize: 12 }}
+                          onClick={() => setIsEditingNick(false)}
+                          disabled={savingNick}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-confirm"
+                          style={{ padding: '4px 10px', fontSize: 12, display: 'flex', alignItems: 'center', gap: 4 }}
+                          onClick={handleSaveNickname}
+                          disabled={savingNick}
+                        >
+                          <Check size={14} /> {savingNick ? 'Saving…' : 'Save'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p>{serverNickname || profile.fullName || '—'}</p>
+                  )}
                 </div>
               )}
 

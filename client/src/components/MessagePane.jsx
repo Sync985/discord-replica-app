@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileText, MessageCircle, Paperclip, Pencil, Send, Trash2, Volume2, X } from 'lucide-react'
-import { channelApi } from '../api.js'
+import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import UserProfilePanel from './UserProfilePanel.jsx'
@@ -91,6 +91,8 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
   const [processingAttachments, setProcessingAttachments] = useState(false)
   const [sending, setSending] = useState(false)
   const [profileTarget, setProfileTarget] = useState(null)
+  const [serverNicknames, setServerNicknames] = useState({})
+  const [dmUserNames, setDmUserNames] = useState({})
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -105,6 +107,42 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
       if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl)
     })
   }, [])
+
+  // Load server member nicknames when viewing a server channel
+  useEffect(() => {
+    if (!serverID) {
+      setServerNicknames({})
+      return
+    }
+    serverApi.listMembers(serverID)
+      .then(members => {
+        const map = {}
+        members.forEach(m => { map[m.email] = m.nickName || m.email })
+        setServerNicknames(map)
+      })
+      .catch(() => {})
+  }, [serverID])
+
+  // Load DM user profiles when in DM
+  useEffect(() => {
+    if (target?.type !== 'dm' || !target?.id) return
+    channelApi.listConversations()
+      .then(convs => {
+        const conv = convs.find(c => c._id === target.id)
+        if (!conv?.participantEmails) return
+        conv.participantEmails.forEach(email => {
+          userApi.getProfile(email)
+            .then(p => {
+              setDmUserNames(prev => ({
+                ...prev,
+                [email]: p.discordName || p.fullName || email,
+              }))
+            })
+            .catch(() => {})
+        })
+      })
+      .catch(() => {})
+  }, [target?.type, target?.id])
 
   const loadMessages = useCallback(async () => {
     if (!target || target.type === 'voice') return
@@ -149,6 +187,18 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
     }
 
     const handleMessageEvent = event => {
+      if (event?.eventType === 'message.author-updated' && (!serverID || event.serverID === serverID)) {
+        setServerNicknames(prev => ({
+          ...prev,
+          [event.authorEmail]: event.nickName,
+        }))
+        setMessages(prev => prev.map(m =>
+          m.authorEmail === event.authorEmail
+            ? { ...m, authorNickName: event.nickName, authorName: event.nickName }
+            : m
+        ))
+        return
+      }
       if (event?.room?.type !== room.type || event.room.id !== room.id) return
       const message = event.message?._id
         ? event.message
@@ -160,6 +210,19 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
         if (message.attachments?.some(attachment => !attachment.data)) void loadMessages()
       }
     }
+    const handleServerEvent = event => {
+      if (event?.eventType === 'server.nickname-changed' && event.serverID === serverID) {
+        setServerNicknames(prev => ({
+          ...prev,
+          [event.targetEmail]: event.nickName,
+        }))
+        setMessages(prev => prev.map(m =>
+          m.authorEmail === event.targetEmail
+            ? { ...m, authorNickName: event.nickName, authorName: event.nickName }
+            : m
+        ))
+      }
+    }
     const handleTypingEvent = event => {
       if (event?.email === user?.email) return
       setTypingUsers(previous => event.isTyping
@@ -169,17 +232,19 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
 
     socket.on('connect', joinRoom)
     socket.on('message:event', handleMessageEvent)
+    socket.on('server:event', handleServerEvent)
     socket.on('activity:typing', handleTypingEvent)
     if (socket.connected) joinRoom()
 
     return () => {
       socket.off('connect', joinRoom)
       socket.off('message:event', handleMessageEvent)
+      socket.off('server:event', handleServerEvent)
       socket.off('activity:typing', handleTypingEvent)
       if (socket.connected) socket.emit('room:leave', room)
       setTypingUsers([])
     }
-  }, [socket, target?.type, target?.id, loadMessages, user?.email])
+  }, [socket, target?.type, target?.id, loadMessages, user?.email, serverID])
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -334,6 +399,13 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
   const isInVoiceCall = activeVoiceTarget?.type === target.type
     && activeVoiceTarget?.id === target.id
 
+  const getAuthorDisplayName = (msg) => {
+    if (target?.type === 'channel') {
+      return msg.authorNickName || msg.authorName || serverNicknames[msg.authorEmail] || msg.authorEmail
+    }
+    return msg.authorNickName || msg.authorName || dmUserNames[msg.authorEmail] || (msg.authorEmail === myEmail ? (user?.discordName || user?.fullName || 'You') : msg.authorEmail)
+  }
+
   return (
     <div className="message-area">
       {/* Header */}
@@ -372,7 +444,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
                 </div>
                 <div className="msg-body">
                   <div className="msg-header">
-                    <span className="msg-author">{msg.authorEmail}</span>
+                    <span className="msg-author">{getAuthorDisplayName(msg)}</span>
                     <span className="msg-time">{formatDateTime(msg.sentAt)}</span>
                   </div>
                   {isEditing ? (
@@ -434,7 +506,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
           {typingUsers.length > 0 && (
             <div className="typing-indicator" aria-live="polite">
               {typingUsers.length === 1
-                ? `${typingUsers[0]} is typing…`
+                ? `${serverNicknames[typingUsers[0]] || dmUserNames[typingUsers[0]] || typingUsers[0]} is typing…`
                 : `${typingUsers.length} people are typing…`}
             </div>
           )}
