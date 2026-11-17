@@ -1,7 +1,17 @@
-import { initials, avatarColor } from '../utils.js'
+import { initials } from '../utils.js'
+
+const AVATAR_COLORS = [
+  '#5865f2', '#eb459e', '#ed4245', '#3498db',
+  '#1abc9c', '#57f287', '#ff9800', '#9c27b0',
+]
+function hashColor(name) {
+  let h = 0
+  for (let i = 0; i < (name || '').length; i++) h = name.charCodeAt(i) + ((h << 5) - h)
+  return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]
+}
 
 export default function Avatar({ name = '', size = 36, style, status }) {
-  const bg = avatarColor(name)
+  const bg = hashColor(name)
   const s = {
     width: size,
     height: size,

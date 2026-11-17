@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileText, MessageCircle, Paperclip, Pencil, Send, Settings, Trash2, Volume2, X } from 'lucide-react'
+import { FileText, Hash, Menu, MessageCircle, Paperclip, Pencil, Send, Settings, Trash2, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
@@ -30,6 +30,7 @@ export default function MessagePane({
   activeVoiceTarget,
   serverID,
   onOpenSettings,
+  onOpenNavigation,
   dmNames,
   onMessageSent,
 }) {
@@ -334,6 +335,14 @@ export default function MessagePane({
   if (!target) {
     return (
       <div className="welcome-screen">
+        <button
+          type="button"
+          className="mobile-nav-toggle"
+          onClick={onOpenNavigation}
+          aria-label="Open navigation"
+        >
+          <Menu aria-hidden="true" size={20} />
+        </button>
         <MessageCircle className="welcome-icon" aria-hidden="true" size={56} />
         <h2>Select a channel or conversation</h2>
         <p>Pick something from the sidebar to start chatting.</p>
@@ -345,6 +354,14 @@ export default function MessagePane({
     return (
       <div className="message-area">
         <div className="message-area-header">
+          <button
+            type="button"
+            className="mobile-nav-toggle"
+            onClick={onOpenNavigation}
+            aria-label="Open navigation"
+          >
+            <Menu aria-hidden="true" size={20} />
+          </button>
           <span className="ch-icon"><Volume2 aria-hidden="true" size={20} /></span>
           <span>{target.name}</span>
         </div>
@@ -372,12 +389,20 @@ export default function MessagePane({
     <div className="message-area">
       {/* Header */}
       <div className="message-area-header">
+        <button
+          type="button"
+          className="mobile-nav-toggle"
+          onClick={onOpenNavigation}
+          aria-label="Open navigation"
+        >
+          <Menu aria-hidden="true" size={20} />
+        </button>
         <span className="ch-icon">
           {target.type === 'channel' ? '#' : <MessageCircle aria-hidden="true" size={20} />}
         </span>
         <span style={{ fontWeight: 600 }}>{target.name}</span>
         {target.type === 'dm' && (
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="message-header-actions">
             <button
               type="button"
               className="voice-call-start-btn"
@@ -406,22 +431,34 @@ export default function MessagePane({
       <div className="message-list">
         {loading && <div className="loading">Loading messages…</div>}
         <div className="message-list-inner">
-          {messages.map((msg) => {
+          {messages.map((msg, idx) => {
             const isMe = msg.authorEmail === myEmail
             const isEditing = editingId === msg._id
+            const prevMsg = messages[idx - 1]
+            const isGrouped = !isEditing && prevMsg &&
+              prevMsg.authorEmail === msg.authorEmail &&
+              (new Date(msg.sentAt) - new Date(prevMsg.sentAt)) < 5 * 60 * 1000
             return (
-              <div key={msg._id} className="message-group">
-                <div
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setProfileTarget(msg.authorEmail)}
-                >
-                  <Avatar name={msg.authorEmail} size={40} />
-                </div>
-                <div className="msg-body">
-                  <div className="msg-header">
-                    <span className="msg-author">{getAuthorDisplayName(msg)}</span>
-                    <span className="msg-time">{formatDateTime(msg.sentAt)}</span>
+              <div key={msg._id} className={`message-group${isGrouped ? ' message-grouped' : ''}`}>
+                {isGrouped ? (
+                  <div className="msg-grouped-time">
+                    <span className="msg-time-hover">{new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
+                ) : (
+                  <div
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setProfileTarget(msg.authorEmail)}
+                  >
+                    <Avatar name={msg.authorEmail} size={40} />
+                  </div>
+                )}
+                <div className="msg-body">
+                  {!isGrouped && (
+                    <div className="msg-header">
+                      <span className="msg-author">{getAuthorDisplayName(msg)}</span>
+                      <span className="msg-time">{formatDateTime(msg.sentAt)}</span>
+                    </div>
+                  )}
                   {isEditing ? (
                     <>
                       <textarea
@@ -480,9 +517,12 @@ export default function MessagePane({
           })}
           {typingUsers.length > 0 && (
             <div className="typing-indicator" aria-live="polite">
+              <span className="typing-dots">
+                <span/><span/><span/>
+              </span>
               {typingUsers.length === 1
-                ? `${serverNicknames[typingUsers[0]] || dmUserNames[typingUsers[0]] || typingUsers[0]} is typing…`
-                : `${typingUsers.length} people are typing…`}
+                ? ` ${serverNicknames[typingUsers[0]] || dmUserNames[typingUsers[0]] || typingUsers[0]} is typing…`
+                : ` ${typingUsers.length} people are typing…`}
             </div>
           )}
           <div ref={bottomRef} />

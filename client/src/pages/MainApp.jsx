@@ -21,6 +21,7 @@ export default function MainApp() {
   const [isCreator, setIsCreator]               = useState(false)
   const [voiceTarget, setVoiceTarget]           = useState(null)
   const [pendingFriendsCount, setPendingFriendsCount] = useState(0)
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
 
   // Setting Console state
   const [settingsConsole, setSettingsConsole] = useState({
@@ -87,6 +88,7 @@ export default function MainApp() {
     cleanupDraftSessionIfNeeded(prev, target)
 
     setSelectedTarget(target)
+    setMobileNavigationOpen(false)
     if (target?.type === 'voice') {
       setVoiceTarget({
         type: target.roomType,
@@ -202,12 +204,25 @@ export default function MainApp() {
       {/* Far-left server rail */}
       <ServerRail
         selectedServerID={selectedServerID}
-        onSelectServer={id => setSelectedServerID(id)}
+        onSelectServer={id => {
+          setSelectedServerID(id)
+          setMobileNavigationOpen(true)
+        }}
         onSelectDM={() => {
           setSelectedServerID(null)
           setSelectedTarget({ type: 'friends', name: 'Friends' })
+          setMobileNavigationOpen(true)
         }}
       />
+
+      {mobileNavigationOpen && (
+        <button
+          type="button"
+          className="mobile-navigation-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavigationOpen(false)}
+        />
+      )}
 
       {/* Channel / DM sidebar */}
       <ChannelSidebar
@@ -225,11 +240,15 @@ export default function MainApp() {
         onOpenDM={openDM}
         onCloseDM={closeDM}
         pendingFriendsCount={pendingFriendsCount}
+        mobileOpen={mobileNavigationOpen}
       />
 
       {/* Main content area */}
       {!selectedServerID && selectedTarget?.type === 'friends' ? (
-        <FriendsView onOpenDM={openDM} />
+        <FriendsView
+          onOpenDM={openDM}
+          onOpenNavigation={() => setMobileNavigationOpen(true)}
+        />
       ) : (
         <MessagePane
           target={selectedTarget}
@@ -237,6 +256,7 @@ export default function MainApp() {
           activeVoiceTarget={voiceTarget}
           serverID={selectedServerID}
           onOpenSettings={openSettings}
+          onOpenNavigation={() => setMobileNavigationOpen(true)}
           dmNames={dmNames}
           onMessageSent={() => {
             if (selectedTarget) {
@@ -275,6 +295,7 @@ export default function MainApp() {
         serverID={selectedServerID}
         serverName={serverInfo?.serverName ?? ''}
         isCreator={isCreator}
+        selectedTarget={selectedTarget}
         onServerNameUpdated={newName => {
           setServerInfo(prev => prev ? { ...prev, serverName: newName } : prev)
         }}
@@ -288,24 +309,10 @@ export default function MainApp() {
 function UserPanel({ user, status, onLogout }) {
   const displayName = user?.discordName || user?.fullName || user?.email || '?'
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 72,
-        width: 240,
-        background: 'var(--bg-primary)',
-        borderTop: '1px solid var(--border)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '8px 12px',
-        zIndex: 10,
-      }}
-    >
+    <div className="app-user-panel">
       <Avatar name={user?.email ?? '?'} size={32} status={status} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-white)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div className="app-user-panel-info">
+        <div className="app-user-panel-name">
           {displayName}
         </div>
       </div>

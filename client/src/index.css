@@ -270,7 +270,7 @@ input, textarea {
 .sidebar-content {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 0;
+  padding: 8px 0 56px; /* clear fixed app-user-panel (48px) + margin */
 }
 
 .sidebar-section-label {
@@ -442,6 +442,13 @@ input, textarea {
 
 .voice-call-start-btn:hover:not(:disabled) { background: var(--bg-selected); }
 .voice-call-start-btn:disabled { color: var(--text-muted); cursor: default; }
+
+.message-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 .voice-channel-intro {
   flex: 1;
@@ -684,7 +691,7 @@ input, textarea {
 .message-list {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 0;
+  padding: 16px 0 8px;
   display: flex;
   flex-direction: column;
 }
@@ -1518,64 +1525,6 @@ input, textarea {
   color: #57f287;
 }
 
-/* ─── Folder Uploading Sector ───────────────────────────────────────── */
-.sector-folder-upload {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  height: 100%;
-}
-
-.folder-upload-dropzone {
-  border: 2px dashed var(--border);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  padding: 44px 24px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.folder-upload-dropzone:hover {
-  border-color: var(--accent);
-  background: rgba(88, 101, 242, 0.05);
-}
-
-.folder-dropzone-icon {
-  color: var(--accent);
-  margin-bottom: 4px;
-}
-
-.folder-upload-dropzone h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-white);
-}
-
-.folder-upload-dropzone p {
-  font-size: 14px;
-  color: var(--text-muted);
-  max-width: 440px;
-}
-
-.folder-dropzone-actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.folder-processing-indicator {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--accent);
-  margin-top: 8px;
-}
-
 .spin-icon {
   animation: spin 1s linear infinite;
 }
@@ -1583,88 +1532,6 @@ input, textarea {
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-.folder-staged-container {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  height: 100%;
-}
-
-.folder-summary-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--bg-secondary);
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
-
-.folder-summary-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.folder-root-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-white);
-}
-
-.folder-stats-pill {
-  font-size: 12px;
-  background: var(--bg-tertiary);
-  padding: 3px 8px;
-  border-radius: 4px;
-  color: var(--text-muted);
-}
-
-.folder-status-pill {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.folder-status-pill.ok {
-  background: rgba(59, 165, 93, 0.2);
-  color: #57f287;
-}
-
-.folder-status-pill.error {
-  background: rgba(218, 55, 60, 0.2);
-  color: #ff8589;
-}
-
-.folder-summary-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.folder-filter-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.folder-filter-bar input {
-  width: 100%;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 8px 12px 8px 36px;
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.folder-filter-bar input:focus {
-  border-color: var(--accent);
 }
 
 .filter-search-icon {
@@ -1685,134 +1552,11 @@ input, textarea {
   color: var(--text-white);
 }
 
-.folder-file-tree {
-  flex: 1;
-  max-height: 240px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px;
-  background: var(--bg-secondary);
-}
-
-.folder-tree-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  background: var(--bg-tertiary);
-  border-radius: 4px;
-  margin-bottom: 6px;
-  transition: background 0.15s;
-}
-
-.folder-tree-item:hover {
-  background: var(--bg-hover);
-}
-
-.folder-item-leading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-}
-
-.folder-item-thumb {
-  width: 32px;
-  height: 32px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-
-.folder-file-icon {
-  color: var(--text-muted);
-}
-
-.folder-file-icon.image {
-  color: #eb459e;
-}
-
-.folder-file-icon.doc {
-  color: var(--accent);
-}
-
-.folder-item-details {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.folder-item-path {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-white);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: monospace;
-}
-
-.folder-item-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.folder-item-remove-btn {
-  color: var(--text-muted);
-  padding: 4px;
-  border-radius: 4px;
-  transition: all 0.15s;
-}
-
-.folder-item-remove-btn:hover {
-  color: var(--danger);
-  background: rgba(218, 55, 60, 0.1);
-}
-
-.folder-tree-empty {
+.dm-participants-empty {
   padding: 24px;
   text-align: center;
   font-size: 13px;
   color: var(--text-muted);
-}
-
-.folder-dispatch-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  background: var(--bg-secondary);
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
-
-.folder-dispatch-label {
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.folder-caption-input {
-  width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 8px 12px;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-
-.folder-caption-input:focus {
-  border-color: var(--accent);
-}
-
-.folder-dispatch-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 /* ─── Server Name Sector ────────────────────────────────────────────── */
@@ -2754,12 +2498,15 @@ input, textarea {
 .dm-close-btn {
   color: var(--text-muted);
   opacity: 0;
-  padding: 2px 4px;
+  padding: 6px;
   border-radius: 4px;
   transition: opacity 0.15s, color 0.15s;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  min-width: 28px;
+  min-height: 28px;
 }
 
 .dm-item:hover .dm-close-btn {
@@ -2771,4 +2518,1103 @@ input, textarea {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* ─── Responsive layouts ───────────────────────────────────────────── */
+.mobile-nav-toggle,
+.mobile-navigation-backdrop {
+  display: none;
+}
 
+.app-user-panel {
+  position: fixed;
+  z-index: 10;
+  left: 72px;
+  bottom: 0;
+  width: 240px;
+  min-height: 48px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border);
+}
+
+.app-user-panel-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-user-panel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .member-list {
+    display: none;
+  }
+
+  .channel-sidebar {
+    width: 220px;
+    min-width: 220px;
+  }
+
+  .app-user-panel {
+    width: 220px;
+  }
+
+  .friends-view-header {
+    gap: 8px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .friends-header-divider {
+    margin: 0 6px;
+  }
+
+  .friends-header-tabs {
+    gap: 2px;
+  }
+
+  .friends-tab-btn {
+    padding-right: 7px;
+    padding-left: 7px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 700px) {
+  html,
+  body,
+  #root {
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+  }
+
+  /* ── Mobile bottom chrome:
+     [0 – 56px]  → server-rail (fixed bottom bar)
+     [56 – 108px] → app-user-panel (fixed above rail)
+     Total reserved = 108px → app-layout padding-bottom
+  ── */
+
+  .app-layout {
+    height: 100%;
+    height: 100dvh;
+    min-width: 0;
+    /* reserve exactly: user-panel(52px) + rail(56px) = 108px */
+    padding-bottom: 108px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── Server rail: fixed bottom bar, 56px tall ── */
+  .server-rail {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    min-width: 0;
+    height: 56px;
+    padding: 6px 12px;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-top: 1px solid var(--border);
+    border-right: 0;
+    background: var(--bg-primary);
+    scrollbar-width: none;
+  }
+
+  .server-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ── Icons 40×40 on mobile ── */
+  .server-icon,
+  .dm-icon,
+  .add-server-btn {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  /* ── Vertical rail divider becomes horizontal spacer ── */
+  .server-rail .rail-divider {
+    width: 1px;
+    min-width: 1px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  /* ── Hide tooltips on mobile (no hover) ── */
+  .server-rail .tooltip {
+    display: none;
+  }
+
+  /* ── Hide pill indicator on mobile (rail is horizontal) ── */
+  .server-icon-wrapper::before {
+    display: none;
+  }
+
+  /* ── User panel: fixed strip sitting above the rail ── */
+  .app-user-panel {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 56px;         /* sits flush on top of the 56px rail */
+    left: 0;
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* ── Channel sidebar: slide-in drawer ── */
+  .channel-sidebar {
+    position: fixed;
+    z-index: 50;
+    top: 0;
+    bottom: 108px;        /* above user-panel+rail combined */
+    left: 0;
+    width: min(300px, calc(100vw - 48px));
+    min-width: 0;
+    border: none;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, .5);
+    transform: translateX(-100%);
+    transition: transform .25s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: none;      /* disable slide-in entrance on mobile */
+  }
+
+  .channel-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  /* ── Backdrop covers everything above bottom chrome ── */
+  .mobile-navigation-backdrop {
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    right: 0;
+    bottom: 108px;
+    left: 0;
+    display: block;
+    background: rgba(0, 0, 0, .6);
+  }
+
+  .message-area,
+  .friends-view,
+  .welcome-screen {
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .mobile-nav-toggle {
+    display: inline-flex;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+
+  .mobile-nav-toggle:hover {
+    background: var(--bg-selected);
+  }
+
+  .message-area-header {
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  .message-area-header > span:nth-child(3),
+  .message-area-header > span:nth-child(2) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .message-header-actions {
+    gap: 4px;
+  }
+
+  .voice-call-start-btn {
+    padding: 7px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .message-list-inner {
+    padding: 0 10px;
+  }
+
+  .message-group {
+    gap: 9px;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .message-group > div:first-child {
+    flex: 0 0 32px;
+  }
+
+  .message-group > div:first-child > * {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .msg-header {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .msg-author,
+  .msg-content {
+    overflow-wrap: anywhere;
+  }
+
+  .msg-actions {
+    display: flex;
+    align-self: flex-start;
+  }
+
+  .message-input-bar {
+    padding: 0 10px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .message-input-wrapper {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .message-input-wrapper textarea {
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .attachment-preview {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .attachment-preview-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .friends-view-header {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .friends-header-title {
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .friends-header-title svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .friends-header-divider {
+    display: none;
+  }
+
+  .friends-header-tabs {
+    order: 2;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .friends-header-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .friends-tab-btn {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 6px 9px;
+  }
+
+  .friends-view-body {
+    padding: 16px 12px;
+  }
+
+  .friend-row {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 6px;
+  }
+
+  .friend-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .settings-console-overlay {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .settings-console-modal {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: 100%;
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-console-sidebar {
+    width: 100%;
+    padding: 10px 12px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-console-brand {
+    padding: 0 4px 8px;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+
+  .settings-console-nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .settings-nav-section-label,
+  .settings-console-footer {
+    display: none;
+  }
+
+  .settings-nav-item {
+    width: auto;
+    min-width: max-content;
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  .settings-console-header {
+    gap: 12px;
+    padding: 16px 14px 12px;
+  }
+
+  .settings-header-titles h2 {
+    font-size: 17px;
+  }
+
+  .settings-header-subtitle {
+    font-size: 12px;
+  }
+
+  .settings-sector-body {
+    padding: 16px 14px;
+  }
+
+  .voice-call-panel,
+  .voice-call-panel.has-video {
+    top: 8px;
+    right: 8px;
+    bottom: 116px; /* 108px chrome + 8px margin */
+    left: 8px;
+    width: auto;
+    max-height: none;
+    transform: none;
+  }
+
+  .voice-video-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    min-height: 0;
+    align-content: start;
+  }
+
+  .voice-video-tile {
+    min-height: 110px;
+  }
+
+  .voice-call-controls {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .voice-call-controls button {
+    flex: 1 1 30%;
+    min-width: 0;
+    padding: 8px 6px;
+  }
+
+  .voice-join-actions {
+    flex-wrap: wrap;
+  }
+
+  .voice-join-actions > button {
+    flex: 1 1 100%;
+  }
+
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 24px 18px;
+  }
+
+  .message-area-header {
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .message-area-header .ch-icon {
+    flex: 0 0 auto;
+  }
+
+  .message-header-actions {
+    margin-left: auto;
+  }
+
+  .voice-call-start-btn {
+    max-width: 104px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .friends-tab-btn {
+    font-size: 12px;
+  }
+
+  .voice-control-btn span {
+    display: none;
+  }
+
+  .voice-call-controls button {
+    min-height: 40px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DISCORD UX ENHANCEMENT — Responsive & Polish Pass
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── 1. Global: typography, transitions, focus rings ─────────────── */
+body {
+  line-height: 1.375;
+}
+
+button, input, textarea, select, a {
+  letter-spacing: 0;
+  transition: color 0.1s ease, background 0.1s ease, transform 0.15s ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ─── 2. Auth page improvements ───────────────────────────────────── */
+.auth-page {
+  background: radial-gradient(ellipse at top, #1a1c24 0%, #0d0e12 60%, #111216 100%);
+}
+
+.auth-card {
+  border: 1px solid var(--border);
+  animation: fadeInScale 0.2s ease-out;
+}
+
+@keyframes fadeInScale {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ─── 3. Server rail — pill indicator ─────────────────────────────── */
+.server-icon-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.server-icon-wrapper::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--text-white);
+  transition: height 0.15s ease, opacity 0.15s ease;
+  height: 0;
+  opacity: 0;
+}
+
+.server-icon-wrapper:hover::before {
+  height: 20px;
+  opacity: 1;
+}
+
+.server-icon-wrapper.active::before {
+  height: 40px;
+  opacity: 1;
+}
+
+/* ─── 4. Channel sidebar improvements ─────────────────────────────── */
+.channel-item.active,
+.dm-item.active {
+  background: var(--bg-selected);
+  color: var(--text-white);
+  position: relative;
+}
+
+.sidebar-header {
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.sidebar-header:hover {
+  background: rgba(255,255,255,0.05);
+}
+
+/* User panel glassmorphism */
+.app-user-panel {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(27, 29, 32, 0.85);
+}
+
+/* ─── 5. Message area improvements ────────────────────────────────── */
+.message-area-header {
+  height: 52px;
+  box-shadow: 0 1px 0 rgba(0,0,0,0.3);
+}
+
+.message-group {
+  transition: background 0.05s;
+  border-radius: 2px;
+}
+
+.message-group:hover {
+  background: rgba(0,0,0,0.08);
+}
+
+.message-input-wrapper {
+  border-radius: 8px;
+  padding: 11px 16px;
+}
+
+/* Animated typing dots */
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  display: inline-block;
+  animation: typingBounce 1.4s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30%           { transform: translateY(-4px); }
+}
+
+/* ─── 6. Tablet breakpoint (701px–900px) ──────────────────────────── */
+@media (min-width: 701px) and (max-width: 900px) {
+  .member-list { display: none; }
+  .channel-sidebar { width: 200px; min-width: 200px; }
+  .app-user-panel { width: 200px; }
+}
+
+/* ─── 7. Medium mobile breakpoint (480–700px) ─────────────────────── */
+/* NOTE: Rail height is fixed at 56px on all mobile. No overrides needed here. */
+
+/* ─── 8. Safe area / PWA — notched phone support ─────────────────── */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  @media (max-width: 700px) {
+    /* Rail grows to fit notch */
+    .server-rail {
+      padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      height: calc(56px + env(safe-area-inset-bottom));
+    }
+    /* User panel sits above the now-taller rail */
+    .app-user-panel {
+      bottom: calc(56px + env(safe-area-inset-bottom));
+    }
+    /* Content area clears both */
+    .app-layout {
+      padding-bottom: calc(108px + env(safe-area-inset-bottom));
+    }
+    /* Drawer bottom stops above user panel */
+    .channel-sidebar {
+      bottom: calc(108px + env(safe-area-inset-bottom));
+    }
+    /* Backdrop matches drawer */
+    .mobile-navigation-backdrop {
+      bottom: calc(108px + env(safe-area-inset-bottom));
+    }
+  }
+}
+
+/* ─── 9. Entrance animations ──────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideInLeft {
+  from { transform: translateX(-8px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+.channel-sidebar { animation: none; }
+.message-area    { animation: fadeIn 0.1s ease-out; }
+
+/* ─── 10. Missing CSS classes ─────────────────────────────────────── */
+.message-attachment.image-attachment {
+  display: block;
+  max-width: 400px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.message-attachment.image-attachment img {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.friends-sidebar-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-white);
+}
+
+/* Rail divider polish */
+.server-rail .rail-divider {
+  background: rgba(255,255,255,0.08);
+  margin: 2px auto;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   UX PASS 2 — Real-user audit fixes
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Fix: missing friends-loading-state class ─────────────────────── */
+.friends-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* ── Fix: DM empty state uses same polished card style ───────────── */
+.dm-empty-state {
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dm-empty-state svg {
+  opacity: 0.35;
+  margin-bottom: 4px;
+}
+
+/* ── Fix: Voice channel items have a subtle tint and speaker label ── */
+.channel-item.voice-channel {
+  color: var(--text-muted);
+}
+
+.channel-item.voice-channel .ch-prefix {
+  color: #23a55a;
+}
+
+.channel-item.voice-channel:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.channel-item.voice-channel.active {
+  background: rgba(35, 165, 90, 0.15);
+  color: #23a55a;
+}
+
+.channel-item.voice-channel.active .ch-prefix {
+  color: #23a55a;
+}
+
+/* ── Fix: User panel username — proper truncation with tooltip hint ─ */
+.app-user-panel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-white);
+  max-width: 140px; /* prevent overflow in sidebar-width context */
+}
+
+/* ── Fix: message-group hover action buttons — smooth, no flicker ── */
+.msg-actions {
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
+
+.message-group:hover .msg-actions {
+  opacity: 1;
+  display: flex;
+}
+
+/* ── Channel beginning-of-history welcome banner ─────────────────── */
+.channel-beginning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  margin-bottom: 8px;
+}
+
+.channel-beginning-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.channel-beginning-icon.dm-beginning-icon {
+  background: var(--accent);
+}
+
+.channel-beginning h2 {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-white);
+  line-height: 1.1;
+}
+
+.channel-beginning p {
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  max-width: 480px;
+}
+
+/* ── Inline toast notification (replaces alert()) ─────────────────── */
+.toast-container {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-white);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  animation: toastIn 0.2s ease-out, toastOut 0.2s ease-in 2.8s forwards;
+  pointer-events: auto;
+  max-width: min(400px, calc(100vw - 32px));
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.toast.toast-success { background: #2d7d46; border: 1px solid #3ba55d; }
+.toast.toast-error   { background: #6b1b1b; border: 1px solid var(--danger); }
+.toast.toast-info    { background: var(--bg-secondary); border: 1px solid var(--border); }
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ── Confirm dialog (replaces window.confirm) ─────────────────────── */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  animation: fadeIn 0.1s ease-out;
+}
+
+.confirm-dialog {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  animation: fadeInScale 0.15s ease-out;
+}
+
+.confirm-dialog h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 8px;
+}
+
+.confirm-dialog p {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Fix: Add Friend tab — input box button doesn't overflow on sm ── */
+@media (max-width: 540px) {
+  .add-friend-input-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .add-friend-input-box input {
+    width: 100%;
+  }
+  .add-friend-input-box .btn-confirm {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ── Fix: message input bar — extra bottom padding for breathing room */
+.message-input-bar {
+  padding: 0 16px 20px;
+}
+
+/* ── Fix: Tablet (701–1100px) needs mobile-nav-toggle visible ────── */
+@media (min-width: 701px) and (max-width: 900px) {
+  .mobile-nav-toggle {
+    display: inline-flex;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+  .mobile-nav-toggle:hover {
+    background: var(--bg-selected);
+  }
+  .channel-sidebar {
+    position: fixed;
+    z-index: 50;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 240px;
+    min-width: 240px;
+    transform: translateX(-100%);
+    transition: transform .25s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: none;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.4);
+  }
+  .channel-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .mobile-navigation-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    display: block;
+    background: rgba(0, 0, 0, .5);
+  }
+  .app-user-panel {
+    left: 72px;
+    bottom: 0;
+    width: 240px;
+  }
+  /* server rail still vertical on tablet */
+  .server-rail {
+    position: static;
+    width: 72px;
+    min-width: 72px;
+    height: 100%;
+    flex-direction: column;
+  }
+}
+
+/* ── Fix: Tooltip accessibility — keep in DOM but truly hidden ─────── */
+.tooltip-wrapper .tooltip {
+  visibility: hidden;
+  opacity: 0;
+}
+.tooltip-wrapper:hover .tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UX FIX PASS — Critical & High Priority
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── Sidebar danger zone ──────────────────────────────────────────── */
+.sidebar-danger-zone {
+  margin: 8px 8px 4px;
+  padding: 8px 0 4px;
+  border-top: 1px solid rgba(218, 55, 60, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sidebar-danger-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background 0.1s, color 0.1s;
+  text-align: left;
+}
+
+.sidebar-danger-btn:hover {
+  background: rgba(218, 55, 60, 0.15);
+  color: var(--danger);
+}
+
+/* ─── Message grouping ─────────────────────────────────────────────── */
+.message-grouped {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  margin-top: 0;
+}
+
+.msg-grouped-time {
+  width: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  align-self: stretch;
+}
+
+.msg-time-hover {
+  font-size: 10px;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.1s;
+  white-space: nowrap;
+  line-height: 1.6;
+}
+
+.message-group:hover .msg-time-hover {
+  opacity: 1;
+}
+
+/* ─── Mobile rail scroll fade ──────────────────────────────────────── */
+@media (max-width: 700px) {
+  .app-layout::after {
+    content: '';
+    position: fixed;
+    z-index: 25;
+    bottom: 0;
+    right: 0;
+    width: 48px;
+    height: 56px;
+    background: linear-gradient(to right, transparent, var(--bg-primary) 90%);
+    pointer-events: none;
+  }
+}

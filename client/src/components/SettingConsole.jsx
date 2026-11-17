@@ -21,6 +21,7 @@ export default function SettingConsole({
   serverID,
   serverName,
   isCreator,
+  selectedTarget,
   onServerNameUpdated,
   dmNames = {},
   onUpdateDmName,
@@ -242,205 +243,6 @@ export default function SettingConsole({
           </div>
 
           <div className="settings-sector-body">
-<<<<<<< Updated upstream
-=======
-            {/* ══════════════ SECTOR: FOLDER UPLOADING ══════════════ */}
-            {activeTab === 'folder-upload' && context === 'server' && (
-              <div className="sector-folder-upload">
-                <input
-                  ref={folderInputRef}
-                  type="file"
-                  webkitdirectory=""
-                  directory=""
-                  multiple
-                  style={{ display: 'none' }}
-                  onChange={e => {
-                    handleFolderSelection(e.target.files)
-                    e.target.value = ''
-                  }}
-                />
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  style={{ display: 'none' }}
-                  onChange={e => {
-                    handleFolderSelection(e.target.files)
-                    e.target.value = ''
-                  }}
-                />
-
-                {folderError && <div className="settings-alert alert-error">{folderError}</div>}
-                {folderSuccess && <div className="settings-alert alert-success">{folderSuccess}</div>}
-
-                {/* Upload Action / Dropzone */}
-                {folderFiles.length === 0 ? (
-                  <div
-                    className="folder-upload-dropzone"
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={e => {
-                      e.preventDefault()
-                      if (e.dataTransfer?.files) handleFolderSelection(e.dataTransfer.files)
-                    }}
-                  >
-                    <div className="folder-dropzone-icon">
-                      <FolderUp size={56} />
-                    </div>
-                    <h3>Upload Folder Preserving Structure</h3>
-                    <p>Select a folder from your disk. All subfolders and relative paths are preserved.</p>
-                    <div className="folder-dropzone-actions">
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={() => folderInputRef.current?.click()}
-                        disabled={processingFolder}
-                      >
-                        <FolderUp size={16} /> Choose Folder
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={processingFolder}
-                      >
-                        <Upload size={16} /> Choose Multiple Files
-                      </button>
-                    </div>
-                    {processingFolder && (
-                      <div className="folder-processing-indicator">
-                        <Loader2 size={18} className="spin-icon" />
-                        <span>Scanning folder & optimizing assets…</span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* Staged Folder Management View */
-                  <div className="folder-staged-container">
-                    <div className="folder-summary-bar">
-                      <div className="folder-summary-info">
-                        <span className="folder-root-title">📁 {folderName}</span>
-                        <span className="folder-stats-pill">
-                          {folderFiles.length} file{folderFiles.length !== 1 ? 's' : ''} · {formatFileSize(totalFolderBytes)}
-                        </span>
-                        {totalFolderBytes <= MAX_ATTACHMENT_BYTES ? (
-                          <span className="folder-status-pill ok">Size OK</span>
-                        ) : (
-                          <span className="folder-status-pill error">Over 8 MB limit</span>
-                        )}
-                      </div>
-                      <div className="folder-summary-actions">
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          onClick={() => folderInputRef.current?.click()}
-                          title="Select a different folder"
-                        >
-                          <FolderUp size={15} /> Change Folder
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-danger-outline"
-                          onClick={handleClearFolder}
-                          title="Clear all staged files"
-                        >
-                          <Trash2 size={15} /> Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="folder-filter-bar">
-                      <Search size={16} className="filter-search-icon" />
-                      <input
-                        type="text"
-                        placeholder="Search files in folder…"
-                        value={fileFilter}
-                        onChange={e => setFileFilter(e.target.value)}
-                      />
-                      {fileFilter && (
-                        <button type="button" className="filter-clear-btn" onClick={() => setFileFilter('')}>
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="folder-file-tree">
-                      {filteredFiles.map(file => (
-                        <div key={file.id} className="folder-tree-item">
-                          <div className="folder-item-leading">
-                            {file.isImage ? (
-                              file.previewUrl ? (
-                                <img src={file.previewUrl} alt={file.name} className="folder-item-thumb" />
-                              ) : (
-                                <ImageIcon size={20} className="folder-file-icon image" />
-                              )
-                            ) : (
-                              <FileText size={20} className="folder-file-icon doc" />
-                            )}
-                          </div>
-                          <div className="folder-item-details">
-                            <span className="folder-item-path" title={file.path || file.name}>
-                              {file.path || file.name}
-                            </span>
-                            <span className="folder-item-meta">
-                              {formatFileSize(file.size)}
-                              {file.optimized && ' · compressed webp'}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            className="folder-item-remove-btn"
-                            title="Exclude file"
-                            aria-label={`Remove ${file.name}`}
-                            onClick={() => handleRemoveFile(file.id)}
-                          >
-                            <X size={15} />
-                          </button>
-                        </div>
-                      ))}
-                      {filteredFiles.length === 0 && (
-                        <div className="folder-tree-empty">No files match your search.</div>
-                      )}
-                    </div>
-
-                    {/* Dispatch options */}
-                    <div className="folder-dispatch-section">
-                      <label className="folder-dispatch-label">
-                        Destination: <strong>{selectedTarget ? `${selectedTarget.type === 'channel' ? '#' : ''}${selectedTarget.name}` : 'None selected'}</strong>
-                      </label>
-                      <input
-                        type="text"
-                        className="folder-caption-input"
-                        placeholder="Optional comment to accompany this folder…"
-                        value={folderMessage}
-                        onChange={e => setFolderMessage(e.target.value)}
-                      />
-                      <div className="folder-dispatch-actions">
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={handleStageToMessage}
-                          title="Attach files to message composer in the main panel"
-                        >
-                          <Paperclip size={16} /> Stage into Message Composer
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-confirm"
-                          onClick={handleSendFolderNow}
-                          disabled={sendingFolder || !selectedTarget || selectedTarget.type === 'voice' || totalFolderBytes > MAX_ATTACHMENT_BYTES}
-                          title="Directly send this folder"
-                        >
-                          {sendingFolder ? <Loader2 size={16} className="spin-icon" /> : <Send size={16} />}
-                          {sendingFolder ? 'Sending…' : 'Send Folder Now'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
->>>>>>> Stashed changes
             {/* ══════════════ SECTOR: SERVER NAME ══════════════ */}
             {activeTab === 'server-name' && context === 'server' && (
               <div className="sector-server-name">
@@ -715,7 +517,7 @@ export default function SettingConsole({
                     })
                   )}
                   {dmParticipants.length === 0 && !loadingDm && (
-                    <div className="folder-tree-empty">No conversation participants found.</div>
+                    <div className="dm-participants-empty">No conversation participants found.</div>
                   )}
                 </div>
               </div>

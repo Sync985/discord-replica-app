@@ -28,13 +28,24 @@ export function formatTime(dateStr) {
 /**
  * Format a date to date+time for message groups.
  */
-export function formatDateTime(dateStr) {
-  const d = new Date(dateStr)
-  const today = new Date()
-  const isToday = d.toDateString() === today.toDateString()
-  if (isToday) return `Today at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
-    ' at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+export function formatDateTime(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  const now = new Date()
+  const diffSec = (now - date) / 1000
+
+  if (diffSec < 60) return 'Just now'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`
+
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const isToday = date.toDateString() === now.toDateString()
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const isYesterday = date.toDateString() === yesterday.toDateString()
+
+  if (isToday) return `Today at ${time}`
+  if (isYesterday) return `Yesterday at ${time}`
+  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`
 }
 
 /**

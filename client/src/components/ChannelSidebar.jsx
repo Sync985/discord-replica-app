@@ -21,6 +21,7 @@ export default function ChannelSidebar({
   onOpenDM,
   onCloseDM,
   pendingFriendsCount = 0,
+  mobileOpen = false,
 }) {
   const { user, socket, presence } = useAuth()
   const [channels, setChannels]             = useState([])
@@ -203,7 +204,7 @@ export default function ChannelSidebar({
   // DM mode
   if (!serverID) {
     return (
-      <div className="channel-sidebar">
+      <div className={`channel-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <span className="server-name">Direct Messages</span>
         </div>
@@ -317,7 +318,7 @@ export default function ChannelSidebar({
 
   // Server channel mode
   return (
-    <div className="channel-sidebar">
+    <div className={`channel-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       <div className="sidebar-header">
         <span className="server-name">{serverName}</span>
         {onOpenSettings && (
@@ -389,22 +390,18 @@ export default function ChannelSidebar({
           </div>
         )}
 
-        <div style={{ height: 16 }} />
-        <div className="sidebar-section-label"><span>Server</span></div>
-        <div className="channel-item" onClick={onLeave}>
-          <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
-            <X aria-hidden="true" size={18} />
-          </span>
-          <span style={{ color: 'var(--danger)' }}>Leave Server</span>
+        <div className="sidebar-danger-zone">
+          <button type="button" className="sidebar-danger-btn" onClick={onLeave}>
+            <X aria-hidden="true" size={16} />
+            Leave Server
+          </button>
+          {isCreator && (
+            <button type="button" className="sidebar-danger-btn" onClick={onDeleteServer}>
+              <Trash2 aria-hidden="true" size={16} />
+              Delete Server
+            </button>
+          )}
         </div>
-        {isCreator && (
-          <div className="channel-item" onClick={onDeleteServer}>
-            <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
-              <Trash2 aria-hidden="true" size={18} />
-            </span>
-            <span style={{ color: 'var(--danger)' }}>Delete Server</span>
-          </div>
-        )}
       </div>
 
       {showCreateCh && (

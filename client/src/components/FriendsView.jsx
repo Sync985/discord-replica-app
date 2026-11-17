@@ -4,6 +4,7 @@ import {
   Clock,
   Loader2,
   Mail,
+  Menu,
   MessageCircle,
   Search,
   UserCheck,
@@ -16,7 +17,7 @@ import { friendApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
-export default function FriendsView({ onOpenDM }) {
+export default function FriendsView({ onOpenDM, onOpenNavigation }) {
   const { user, presence, socket } = useAuth()
   const [activeTab, setActiveTab] = useState('online') // 'online' | 'all' | 'pending' | 'add'
   const [friendsData, setFriendsData] = useState({
@@ -156,6 +157,14 @@ export default function FriendsView({ onOpenDM }) {
     <div className="friends-view">
       {/* Top Header & Tabs Bar */}
       <div className="friends-view-header">
+        <button
+          type="button"
+          className="mobile-nav-toggle"
+          onClick={onOpenNavigation}
+          aria-label="Open navigation"
+        >
+          <Menu aria-hidden="true" size={20} />
+        </button>
         <div className="friends-header-title">
           <Users size={22} className="friends-header-icon" />
           <span>Friends</span>

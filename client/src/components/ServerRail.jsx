@@ -77,40 +77,47 @@ export default function ServerRail({ selectedServerID, onSelectServer, onSelectD
   return (
     <div className="server-rail">
       {/* DM button */}
-      <div
-        className={`tooltip-wrapper dm-icon ${selectedServerID === null ? 'active' : ''}`}
-        onClick={onSelectDM}
-      >
-        <MessageCircle aria-hidden="true" size={22} />
-        <span className="tooltip">Direct Messages</span>
+      <div className={`server-icon-wrapper ${selectedServerID === null ? 'active' : ''}`}>
+        <div
+          className={`tooltip-wrapper dm-icon ${selectedServerID === null ? 'active' : ''}`}
+          onClick={onSelectDM}
+        >
+          <MessageCircle aria-hidden="true" size={22} />
+          <span className="tooltip">Direct Messages</span>
+        </div>
       </div>
 
       <div className="rail-divider" />
 
       {/* Server icons */}
       {servers.map(s => (
-        <div
-          key={s.serverID}
-          className={`tooltip-wrapper server-icon ${selectedServerID === s.serverID ? 'active' : ''}`}
-          onClick={() => onSelectServer(s.serverID)}
-        >
-          {initials(s.serverName)}
-          <span className="tooltip">{s.serverName}</span>
+        <div key={s.serverID} className={`server-icon-wrapper ${selectedServerID === s.serverID ? 'active' : ''}`}>
+          <div
+            className={`tooltip-wrapper server-icon ${selectedServerID === s.serverID ? 'active' : ''}`}
+            onClick={() => onSelectServer(s.serverID)}
+          >
+            {initials(s.serverName)}
+            <span className="tooltip">{s.serverName}</span>
+          </div>
         </div>
       ))}
 
       <div className="rail-divider" />
 
       {/* Add server */}
-      <div className="tooltip-wrapper add-server-btn" onClick={() => setShowCreate(true)}>
-        <Plus aria-hidden="true" size={22} />
-        <span className="tooltip">Create a Server</span>
+      <div className="server-icon-wrapper">
+        <div className="tooltip-wrapper add-server-btn" onClick={() => setShowCreate(true)}>
+          <Plus aria-hidden="true" size={22} />
+          <span className="tooltip">Create a Server</span>
+        </div>
       </div>
 
       {/* Join server */}
-      <div className="tooltip-wrapper add-server-btn" onClick={() => setShowJoin(true)}>
-        <Search aria-hidden="true" size={20} />
-        <span className="tooltip">Join a Server</span>
+      <div className="server-icon-wrapper">
+        <div className="tooltip-wrapper add-server-btn" onClick={() => setShowJoin(true)}>
+          <Search aria-hidden="true" size={20} />
+          <span className="tooltip">Join a Server</span>
+        </div>
       </div>
 
       {/* Create Server Modal */}
