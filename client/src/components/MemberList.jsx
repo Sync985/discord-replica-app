@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import UserProfilePanel from './UserProfilePanel.jsx'
 
-export default function MemberList({ serverID, isCreator }) {
+export default function MemberList({ serverID, isCreator, onOpenSettings }) {
   const { socket, presence } = useAuth()
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(false)
@@ -58,6 +58,7 @@ export default function MemberList({ serverID, isCreator }) {
           email={profileTarget}
           serverID={serverID}
           onClose={() => setProfileTarget(null)}
+          onOpenSettings={onOpenSettings}
         />
       )}
     </div>

@@ -1,72 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileText, MessageCircle, Paperclip, Pencil, Send, Trash2, Volume2, X } from 'lucide-react'
+import { FileText, FolderUp, MessageCircle, Paperclip, Pencil, Send, Settings, Trash2, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 import UserProfilePanel from './UserProfilePanel.jsx'
-import { formatDateTime, autoResize } from '../utils.js'
-
-const MAX_ATTACHMENTS = 10
-const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
-const MAX_IMAGE_DIMENSION = 1920
-
-function formatFileSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-}
-
-function readAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`))
-    reader.readAsDataURL(file)
-  })
-}
-
-async function prepareAttachment(file) {
-  let preparedFile = file
-  let optimized = false
-  const canCompress = file.type.startsWith('image/')
-    && !['image/gif', 'image/svg+xml'].includes(file.type.toLowerCase())
-
-  if (canCompress && typeof createImageBitmap === 'function') {
-    const bitmap = await createImageBitmap(file)
-    try {
-      const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      const compressed = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82))
-      if (compressed && compressed.type === 'image/webp' && compressed.size < file.size) {
-        const baseName = file.name.replace(/\.[^.]+$/, '')
-        preparedFile = new File([compressed], `${baseName}.webp`, {
-          type: 'image/webp',
-          lastModified: file.lastModified,
-        })
-        optimized = true
-      }
-    } finally {
-      bitmap.close()
-    }
-  }
-
-  return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    name: preparedFile.name,
-    type: preparedFile.type || 'application/octet-stream',
-    size: preparedFile.size,
-    data: await readAsDataURL(preparedFile),
-    path: file.webkitRelativePath || '',
-    isImage: preparedFile.type.startsWith('image/'),
-    optimized,
-    previewUrl: preparedFile.type.startsWith('image/')
-      ? URL.createObjectURL(preparedFile)
-      : '',
-  }
-}
+import {
+  formatDateTime,
+  autoResize,
+  formatFileSize,
+  prepareAttachment,
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_FILE_BYTES,
+} from '../utils.js'
 
 function mergeMessages(current, incoming) {
   const byId = new Map(current.map(message => [message._id, message]))
@@ -78,7 +24,16 @@ function mergeMessages(current, incoming) {
   )
 }
 
-export default function MessagePane({ target, onStartVoice, activeVoiceTarget, serverID }) {
+export default function MessagePane({
+  target,
+  onStartVoice,
+  activeVoiceTarget,
+  serverID,
+  onOpenSettings,
+  stagedAttachments,
+  onClearStagedAttachments,
+  dmNames,
+}) {
   // target: { type: 'channel', id, name } | { type: 'dm', id, name }
   const { user, socket } = useAuth()
   const [messages, setMessages] = useState([])
@@ -98,6 +53,15 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
   const fileInputRef = useRef(null)
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
+
+  // Merge staged attachments from Setting Console
+  useEffect(() => {
+    if (stagedAttachments && stagedAttachments.length > 0) {
+      setAttachments(prev => [...prev, ...stagedAttachments])
+      if (onClearStagedAttachments) onClearStagedAttachments()
+    }
+  }, [stagedAttachments, onClearStagedAttachments])
+
   const targetKey = `${target?.type ?? ''}:${target?.id ?? ''}`
   const targetKeyRef = useRef(targetKey)
   targetKeyRef.current = targetKey
@@ -403,7 +367,7 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
     if (target?.type === 'channel') {
       return msg.authorNickName || msg.authorName || serverNicknames[msg.authorEmail] || msg.authorEmail
     }
-    return msg.authorNickName || msg.authorName || dmUserNames[msg.authorEmail] || (msg.authorEmail === myEmail ? (user?.discordName || user?.fullName || 'You') : msg.authorEmail)
+    return dmNames?.[msg.authorEmail] || dmUserNames[msg.authorEmail] || msg.authorNickName || msg.authorName || (msg.authorEmail === myEmail ? (user?.discordName || user?.fullName || 'You') : msg.authorEmail)
   }
 
   return (
@@ -413,18 +377,30 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
         <span className="ch-icon">
           {target.type === 'channel' ? '#' : <MessageCircle aria-hidden="true" size={20} />}
         </span>
-        <span>{target.name}</span>
-        {target.type === 'dm' && (
-          <button
-            type="button"
-            className="voice-call-start-btn"
-            onClick={() => onStartVoice(target)}
-            disabled={isInVoiceCall}
-            title={isInVoiceCall ? 'You are in this voice call' : 'Start or join a voice call'}
-          >
-            {isInVoiceCall ? 'In voice call' : 'Voice call'}
-          </button>
-        )}
+        <span style={{ fontWeight: 600 }}>{target.name}</span>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          {target.type === 'dm' && (
+            <button
+              type="button"
+              className="voice-call-start-btn"
+              onClick={() => onStartVoice(target)}
+              disabled={isInVoiceCall}
+              title={isInVoiceCall ? 'You are in this voice call' : 'Start or join a voice call'}
+            >
+              {isInVoiceCall ? 'In voice call' : 'Voice call'}
+            </button>
+          )}
+          {onOpenSettings && (
+            <button
+              type="button"
+              className="icon-btn"
+              title={target.type === 'channel' ? 'Server Settings & Folder Upload Console' : 'DM Settings & Folder Upload Console'}
+              onClick={() => onOpenSettings(target.type === 'channel' ? 'server' : 'dm')}
+            >
+              <Settings size={18} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Message list */}
@@ -562,6 +538,16 @@ export default function MessagePane({ target, onStartVoice, activeVoiceTarget, s
             disabled={processingAttachments || sending}
             onClick={() => fileInputRef.current?.click()}
           ><Paperclip aria-hidden="true" size={18} /></button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              className="attach-btn"
+              title="Folder Upload Console"
+              aria-label="Folder Upload Console"
+              disabled={processingAttachments || sending}
+              onClick={() => onOpenSettings(target.type === 'channel' ? 'server' : 'dm', 'folder-upload')}
+            ><FolderUp aria-hidden="true" size={18} /></button>
+          )}
           <textarea
             ref={inputRef}
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}

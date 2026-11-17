@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Pencil, Plus, Trash2, Volume2, X } from 'lucide-react'
+import { FolderUp, Plus, Settings, Trash2, Users, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Modal from './Modal.jsx'
@@ -15,17 +15,17 @@ export default function ChannelSidebar({
   onServerInvalidated,
   onLeave,
   onDeleteServer,
+  onOpenSettings,
+  dmNames: parentDmNames,
+  onUpdateDmName,
 }) {
   const { user, socket, presence } = useAuth()
   const [channels, setChannels]             = useState([])
   const [conversations, setConversations]   = useState([])
-  const [dmNames, setDmNames]               = useState({})
+  const [localDmNames, setLocalDmNames]     = useState({})
+  const dmNames = parentDmNames || localDmNames
   const [showCreateCh, setShowCreateCh]     = useState(false)
   const [showNewDM, setShowNewDM]           = useState(false)
-  const [showEditServer, setShowEditServer] = useState(false)
-  const [showEditNick, setShowEditNick]     = useState(false)
-  const [serverNameInput, setServerNameInput] = useState('')
-  const [nickInput, setNickInput]           = useState('')
   const [chForm, setChForm]                 = useState({ channelName: '', channelType: 'text' })
   const [dmEmail, setDmEmail]               = useState('')
   const [error, setError]                   = useState('')
@@ -53,17 +53,22 @@ export default function ChannelSidebar({
     if (emailsToResolve.size === 0) return
 
     Promise.all(
-      [...emailsToResolve].map(email =>
-        userApi.getProfile(email)
+      [...emailsToResolve].map(email => {
+        const stored = localStorage.getItem(`custom_dm_nick_${email}`)
+        if (stored) return Promise.resolve({ email, name: stored })
+        return userApi.getProfile(email)
           .then(profile => ({ email, name: profile.discordName || profile.fullName || email }))
           .catch(() => ({ email, name: email }))
-      )
+      })
     ).then(results => {
-      setDmNames(prev => {
+      setLocalDmNames(prev => {
         const next = { ...prev }
         results.forEach(({ email, name }) => { next[email] = name })
         return next
       })
+      if (onUpdateDmName) {
+        results.forEach(({ email, name }) => { onUpdateDmName(email, name) })
+      }
     })
   }, [conversations, serverID, user?.email])
 
@@ -193,11 +198,24 @@ export default function ChannelSidebar({
       <div className="channel-sidebar">
         <div className="sidebar-header">
           <span className="server-name">Direct Messages</span>
-          <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
-            <Plus aria-hidden="true" size={18} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {onOpenSettings && (
+              <button
+                className="icon-btn"
+                title="Direct Message Settings Console"
+                aria-label="Direct Message Settings Console"
+                onClick={() => onOpenSettings('dm', 'dm-nickname')}
+              >
+                <Settings aria-hidden="true" size={18} />
+              </button>
+            )}
+            <button className="icon-btn" title="New DM" aria-label="New DM" onClick={() => setShowNewDM(true)}>
+              <Plus aria-hidden="true" size={18} />
+            </button>
+          </div>
         </div>
         <div className="sidebar-content">
+          <div className="sidebar-section-label"><span>Conversations</span></div>
           {conversations.map(conv => {
             const otherEmail = conv.participantEmails?.find(e => e !== user?.email) ?? conv._id
             const displayName = dmNames[otherEmail] || otherEmail
@@ -219,6 +237,31 @@ export default function ChannelSidebar({
             <div style={{ padding: '16px', fontSize: 13, color: 'var(--text-muted)' }}>
               No conversations yet. Use New DM to start a conversation.
             </div>
+          )}
+
+          <div style={{ height: 16 }} />
+          <div className="sidebar-section-label"><span>Management Console</span></div>
+          {onOpenSettings && (
+            <>
+              <div
+                className="channel-item"
+                onClick={() => onOpenSettings('dm', 'folder-upload')}
+              >
+                <span className="ch-prefix">
+                  <FolderUp aria-hidden="true" size={18} />
+                </span>
+                <span>Folder Upload Manager</span>
+              </div>
+              <div
+                className="channel-item"
+                onClick={() => onOpenSettings('dm', 'dm-nickname')}
+              >
+                <span className="ch-prefix">
+                  <Settings aria-hidden="true" size={18} />
+                </span>
+                <span>Contact Nicknames Console</span>
+              </div>
+            </>
           )}
         </div>
 
@@ -248,18 +291,16 @@ export default function ChannelSidebar({
     <div className="channel-sidebar">
       <div className="sidebar-header">
         <span className="server-name">{serverName}</span>
-        <button
-          className="icon-btn"
-          title="Edit server name"
-          aria-label="Edit server name"
-          onClick={() => {
-            setServerNameInput(serverName || '')
-            setShowEditServer(true)
-            setError('')
-          }}
-        >
-          <Pencil aria-hidden="true" size={16} />
-        </button>
+        {onOpenSettings && (
+          <button
+            className="icon-btn"
+            title="Server Settings Console"
+            aria-label="Server Settings Console"
+            onClick={() => onOpenSettings('server', 'server-name')}
+          >
+            <Settings aria-hidden="true" size={18} />
+          </button>
+        )}
       </div>
       <div className="sidebar-content">
         <div className="sidebar-section-label">
@@ -320,33 +361,38 @@ export default function ChannelSidebar({
         )}
 
         <div style={{ height: 16 }} />
-        <div className="sidebar-section-label"><span>Server</span></div>
-        <div
-          className="channel-item"
-          onClick={() => {
-            setNickInput('')
-            setShowEditNick(true)
-            setError('')
-          }}
-        >
-          <span className="ch-prefix">
-            <Pencil aria-hidden="true" size={18} />
-          </span>
-          <span>Change Server Nickname</span>
-        </div>
-        <div
-          className="channel-item"
-          onClick={() => {
-            setServerNameInput(serverName || '')
-            setShowEditServer(true)
-            setError('')
-          }}
-        >
-          <span className="ch-prefix">
-            <Pencil aria-hidden="true" size={18} />
-          </span>
-          <span>Edit Server Name</span>
-        </div>
+        <div className="sidebar-section-label"><span>Server Management</span></div>
+        {onOpenSettings && (
+          <>
+            <div
+              className="channel-item"
+              onClick={() => onOpenSettings('server', 'server-name')}
+            >
+              <span className="ch-prefix">
+                <Settings aria-hidden="true" size={18} />
+              </span>
+              <span>Server Settings Console</span>
+            </div>
+            <div
+              className="channel-item"
+              onClick={() => onOpenSettings('server', 'folder-upload')}
+            >
+              <span className="ch-prefix">
+                <FolderUp aria-hidden="true" size={18} />
+              </span>
+              <span>Folder Upload Manager</span>
+            </div>
+            <div
+              className="channel-item"
+              onClick={() => onOpenSettings('server', 'members-nickname')}
+            >
+              <span className="ch-prefix">
+                <Users aria-hidden="true" size={18} />
+              </span>
+              <span>Members & Nicknames</span>
+            </div>
+          </>
+        )}
         <div className="channel-item" onClick={onLeave}>
           <span className="ch-prefix" style={{ color: 'var(--danger)' }}>
             <X aria-hidden="true" size={18} />
@@ -362,42 +408,6 @@ export default function ChannelSidebar({
           </div>
         )}
       </div>
-
-      {showEditServer && (
-        <Modal title="Edit Server Name" onClose={() => { setShowEditServer(false); setError('') }}>
-          {error && <div className="error-msg">{error}</div>}
-          <label>Server Name</label>
-          <input
-            value={serverNameInput}
-            onChange={e => setServerNameInput(e.target.value)}
-            placeholder="My Cool Server"
-            autoFocus
-            onKeyDown={e => e.key === 'Enter' && updateServerName()}
-          />
-          <div className="modal-actions">
-            <button className="btn-ghost" onClick={() => { setShowEditServer(false); setError('') }}>Cancel</button>
-            <button className="btn-confirm" onClick={updateServerName}>Save</button>
-          </div>
-        </Modal>
-      )}
-
-      {showEditNick && (
-        <Modal title="Change My Server Nickname" onClose={() => { setShowEditNick(false); setError('') }}>
-          {error && <div className="error-msg">{error}</div>}
-          <label>Server Nickname</label>
-          <input
-            value={nickInput}
-            onChange={e => setNickInput(e.target.value)}
-            placeholder="Enter nickname in this server"
-            autoFocus
-            onKeyDown={e => e.key === 'Enter' && updateMyNickname()}
-          />
-          <div className="modal-actions">
-            <button className="btn-ghost" onClick={() => { setShowEditNick(false); setError('') }}>Cancel</button>
-            <button className="btn-confirm" onClick={updateMyNickname}>Save</button>
-          </div>
-        </Modal>
-      )}
 
       {showCreateCh && (
         <Modal title="Create Channel" onClose={() => { setShowCreateCh(false); setError('') }}>

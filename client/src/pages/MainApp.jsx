@@ -8,6 +8,7 @@ import MessagePane from '../components/MessagePane.jsx'
 import MemberList from '../components/MemberList.jsx'
 import Avatar from '../components/Avatar.jsx'
 import VoiceCall from '../components/VoiceCall.jsx'
+import SettingConsole from '../components/SettingConsole.jsx'
 
 export default function MainApp() {
   const { user, logout, presence, socket } = useAuth()
@@ -18,6 +19,36 @@ export default function MainApp() {
   const [selectedTarget, setSelectedTarget]     = useState(null)
   const [isCreator, setIsCreator]               = useState(false)
   const [voiceTarget, setVoiceTarget]           = useState(null)
+
+  // Setting Console state
+  const [settingsConsole, setSettingsConsole] = useState({
+    isOpen: false,
+    context: 'server', // 'server' | 'dm'
+    tab: 'folder-upload',
+  })
+  const [stagedAttachments, setStagedAttachments] = useState([])
+  const [dmNames, setDmNames] = useState({})
+
+  const updateDmName = useCallback((email, name) => {
+    setDmNames(prev => ({ ...prev, [email]: name }))
+    try {
+      localStorage.setItem(`custom_dm_nick_${email}`, name)
+    } catch {}
+  }, [])
+
+  const openSettings = useCallback((context, tab) => {
+    const resolvedContext = context || (selectedServerID ? 'server' : 'dm')
+    const resolvedTab = tab || (resolvedContext === 'server' ? 'server-name' : 'folder-upload')
+    setSettingsConsole({
+      isOpen: true,
+      context: resolvedContext,
+      tab: resolvedTab,
+    })
+  }, [selectedServerID])
+
+  const handleStageAttachments = useCallback((files) => {
+    setStagedAttachments(files)
+  }, [])
 
   const selectTarget = useCallback(target => {
     setSelectedTarget(target)
@@ -93,6 +124,9 @@ export default function MainApp() {
         onServerInvalidated={setSelectedServerID}
         onLeave={leaveServer}
         onDeleteServer={deleteServer}
+        onOpenSettings={openSettings}
+        dmNames={dmNames}
+        onUpdateDmName={updateDmName}
       />
 
       {/* Main content area */}
@@ -101,6 +135,10 @@ export default function MainApp() {
         onStartVoice={startVoiceCall}
         activeVoiceTarget={voiceTarget}
         serverID={selectedServerID}
+        onOpenSettings={openSettings}
+        stagedAttachments={stagedAttachments}
+        onClearStagedAttachments={() => setStagedAttachments([])}
+        dmNames={dmNames}
       />
       {voiceTarget && (
         <VoiceCall
@@ -112,13 +150,35 @@ export default function MainApp() {
 
       {/* Member list (only in server view) */}
       {selectedServerID && (
-        <MemberList serverID={selectedServerID} isCreator={isCreator} />
+        <MemberList
+          serverID={selectedServerID}
+          isCreator={isCreator}
+          onOpenSettings={openSettings}
+        />
       )}
 
       {/* Floating user panel anchored to bottom of channel sidebar */}
       {/* (rendered inside ChannelSidebar) */}
       {/* User panel at bottom-left */}
       <UserPanel user={user} status={presence[user?.email] ?? 'offline'} onLogout={logout} />
+
+      {/* Management Settings Console */}
+      <SettingConsole
+        isOpen={settingsConsole.isOpen}
+        context={settingsConsole.context}
+        initialTab={settingsConsole.tab}
+        onClose={() => setSettingsConsole(prev => ({ ...prev, isOpen: false }))}
+        serverID={selectedServerID}
+        serverName={serverInfo?.serverName ?? ''}
+        isCreator={isCreator}
+        selectedTarget={selectedTarget}
+        onServerNameUpdated={newName => {
+          setServerInfo(prev => prev ? { ...prev, serverName: newName } : prev)
+        }}
+        onStageAttachments={handleStageAttachments}
+        dmNames={dmNames}
+        onUpdateDmName={updateDmName}
+      />
     </div>
   )
 }

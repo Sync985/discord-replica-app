@@ -4,7 +4,7 @@ import { userApi, serverApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
-export default function UserProfilePanel({ email, serverID, onClose }) {
+export default function UserProfilePanel({ email, serverID, onClose, onOpenSettings }) {
   const { presence, socket } = useAuth()
   const [profile, setProfile] = useState(null)
   const [serverNickname, setServerNickname] = useState(null)
@@ -120,19 +120,34 @@ export default function UserProfilePanel({ email, serverID, onClose }) {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <h4>Server Nickname</h4>
                     {!isEditingNick && (
-                      <button
-                        type="button"
-                        className="user-profile-edit-btn"
-                        onClick={() => {
-                          setNickInput(serverNickname || profile.fullName || '')
-                          setIsEditingNick(true)
-                          setNickError('')
-                        }}
-                        title="Change server name"
-                        aria-label="Change server name"
-                      >
-                        <Pencil size={13} /> Edit
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {onOpenSettings && (
+                          <button
+                            type="button"
+                            className="user-profile-edit-btn"
+                            onClick={() => {
+                              onClose()
+                              onOpenSettings('server', 'members-nickname')
+                            }}
+                            title="Manage nicknames in Console"
+                          >
+                            Settings Console
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="user-profile-edit-btn"
+                          onClick={() => {
+                            setNickInput(serverNickname || profile.fullName || '')
+                            setIsEditingNick(true)
+                            setNickError('')
+                          }}
+                          title="Change server nickname"
+                          aria-label="Change server nickname"
+                        >
+                          <Pencil size={13} /> Edit
+                        </button>
+                      </div>
                     )}
                   </div>
                   {isEditingNick ? (
