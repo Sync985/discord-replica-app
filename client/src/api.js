@@ -76,12 +76,22 @@ export const channelApi = {
   // DMs
   listConversations: ()                           => request('channel', 'GET',  '/conversations'),
   createConversation: (participantEmails)         => request('channel', 'POST', '/conversations', { participantEmails }),
+  deleteConversation: (convID)                    => request('channel', 'DELETE', `/conversations/${convID}`),
   listDMMessages: (convID)                 => request('channel', 'GET',  `/conversations/${convID}/messages`), //!query
   sendDMMessage:  (convID, content, attachments = []) => request('channel', 'POST', `/conversations/${convID}/messages`, { content, attachments }),
   // Channel access
   grantAccess: (channelID, email)  => request('channel', 'PUT',    `/channels/${channelID}/authorized-members/${encodeURIComponent(email)}`),
   revokeAccess:(channelID, email)  => request('channel', 'DELETE', `/channels/${channelID}/authorized-members/${encodeURIComponent(email)}`),
   listAuthorized:(channelID)       => request('channel', 'GET',    `/channels/${channelID}/authorized-members`),
+}
+
+// Friend
+export const friendApi = {
+  list:          ()             => request('channel', 'GET',    '/friends'),
+  sendRequest:   (email)        => request('channel', 'POST',   '/friends/requests', { email }),
+  acceptRequest: (requestID)    => request('channel', 'POST',   `/friends/requests/${requestID}/accept`),
+  rejectRequest: (requestID)    => request('channel', 'POST',   `/friends/requests/${requestID}/reject`),
+  removeFriend:  (email)        => request('channel', 'DELETE', `/friends/${encodeURIComponent(email)}`),
 }
 
 // Role
