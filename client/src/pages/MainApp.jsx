@@ -275,7 +275,6 @@ export default function MainApp() {
         serverID={selectedServerID}
         serverName={serverInfo?.serverName ?? ''}
         isCreator={isCreator}
-        selectedTarget={selectedTarget}
         onServerNameUpdated={newName => {
           setServerInfo(prev => prev ? { ...prev, serverName: newName } : prev)
         }}
