@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileText, FolderUp, MessageCircle, Paperclip, Pencil, Send, Settings, Trash2, Volume2, X } from 'lucide-react'
+import { FileText, MessageCircle, Paperclip, Pencil, Send, Settings, Trash2, Volume2, X } from 'lucide-react'
 import { channelApi, serverApi, userApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
@@ -30,8 +30,6 @@ export default function MessagePane({
   activeVoiceTarget,
   serverID,
   onOpenSettings,
-  stagedAttachments,
-  onClearStagedAttachments,
   dmNames,
   onMessageSent,
 }) {
@@ -54,14 +52,6 @@ export default function MessagePane({
   const fileInputRef = useRef(null)
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
-
-  // Merge staged attachments from Setting Console
-  useEffect(() => {
-    if (stagedAttachments && stagedAttachments.length > 0) {
-      setAttachments(prev => [...prev, ...stagedAttachments])
-      if (onClearStagedAttachments) onClearStagedAttachments()
-    }
-  }, [stagedAttachments, onClearStagedAttachments])
 
   const targetKey = `${target?.type ?? ''}:${target?.id ?? ''}`
   const targetKeyRef = useRef(targetKey)
@@ -547,16 +537,6 @@ export default function MessagePane({
             disabled={processingAttachments || sending}
             onClick={() => fileInputRef.current?.click()}
           ><Paperclip aria-hidden="true" size={18} /></button>
-          {onOpenSettings && (
-            <button
-              type="button"
-              className="attach-btn"
-              title="Folder Upload Console"
-              aria-label="Folder Upload Console"
-              disabled={processingAttachments || sending}
-              onClick={() => onOpenSettings(target.type === 'channel' ? 'server' : 'dm', 'folder-upload')}
-            ><FolderUp aria-hidden="true" size={18} /></button>
-          )}
           <textarea
             ref={inputRef}
             placeholder={`Message ${target.type === 'channel' ? '#' : ''}${target.name}`}

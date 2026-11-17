@@ -26,9 +26,8 @@ export default function MainApp() {
   const [settingsConsole, setSettingsConsole] = useState({
     isOpen: false,
     context: 'server', // 'server' | 'dm'
-    tab: 'folder-upload',
+    tab: 'server-name',
   })
-  const [stagedAttachments, setStagedAttachments] = useState([])
   const [dmNames, setDmNames] = useState({})
 
   const selectedTargetRef = useRef(selectedTarget)
@@ -66,17 +65,13 @@ export default function MainApp() {
 
   const openSettings = useCallback((context, tab) => {
     const resolvedContext = context || (selectedServerID ? 'server' : 'dm')
-    const resolvedTab = tab || (resolvedContext === 'server' ? 'server-name' : 'folder-upload')
+    const resolvedTab = tab || (resolvedContext === 'server' ? 'server-name' : 'dm-nickname')
     setSettingsConsole({
       isOpen: true,
       context: resolvedContext,
       tab: resolvedTab,
     })
   }, [selectedServerID])
-
-  const handleStageAttachments = useCallback((files) => {
-    setStagedAttachments(files)
-  }, [])
 
   // Close / cleanup a draft DM session if no message was sent
   const cleanupDraftSessionIfNeeded = useCallback(async (prevTarget, nextTarget) => {
@@ -242,8 +237,6 @@ export default function MainApp() {
           activeVoiceTarget={voiceTarget}
           serverID={selectedServerID}
           onOpenSettings={openSettings}
-          stagedAttachments={stagedAttachments}
-          onClearStagedAttachments={() => setStagedAttachments([])}
           dmNames={dmNames}
           onMessageSent={() => {
             if (selectedTarget) {
@@ -286,7 +279,6 @@ export default function MainApp() {
         onServerNameUpdated={newName => {
           setServerInfo(prev => prev ? { ...prev, serverName: newName } : prev)
         }}
-        onStageAttachments={handleStageAttachments}
         dmNames={dmNames}
         onUpdateDmName={updateDmName}
       />
