@@ -175,13 +175,74 @@ router.post("/conversations/:conversationID/messages", requireAuth, async (req, 
   );
 });
 
+router.post("/internal/friend-event", (req, res) => {
+  const { targetEmail, eventPayload } = req.body || {};
+  if (targetEmail && eventPayload) {
+    req.app.locals.io?.to(`user:${targetEmail.toLowerCase()}`).emit("friend:event", eventPayload);
+  }
+  res.json({ ok: true });
+});
+
 router.get("/friends", requireAuth, async (req, res) => {
   res.json(await listFriends(req.auth.email));
 });
 
+router.get("/users/friends", requireAuth, async (req, res) => {
+  res.json(await listFriends(req.auth.email));
+});
+
+router.get("/users/:email/friends", requireAuth, async (req, res) => {
+  res.json(await listFriends(req.params.email));
+});
+
 router.post("/friends/requests", requireAuth, async (req, res) => {
-  const result = await sendFriendRequest(req.auth.email, req.body?.email);
-  const targetEmail = req.body?.email?.trim()?.toLowerCase();
+  const targetEmail = (req.body?.email || req.body?.receiverEmail || "").trim().toLowerCase();
+  const result = await sendFriendRequest(req.auth.email, targetEmail);
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: result.accepted ? "friend.accepted" : "friend.request-received",
+    senderEmail: req.auth.email,
+    targetEmail,
+  });
+  res.status(201).json(result);
+});
+
+router.post("/friends", requireAuth, async (req, res) => {
+  const targetEmail = (req.body?.email || req.body?.receiverEmail || "").trim().toLowerCase();
+  const result = await sendFriendRequest(req.auth.email, targetEmail);
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: result.accepted ? "friend.accepted" : "friend.request-received",
+    senderEmail: req.auth.email,
+    targetEmail,
+  });
+  res.status(201).json(result);
+});
+
+router.post("/users/friends/requests", requireAuth, async (req, res) => {
+  const targetEmail = (req.body?.email || req.body?.receiverEmail || "").trim().toLowerCase();
+  const result = await sendFriendRequest(req.auth.email, targetEmail);
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: result.accepted ? "friend.accepted" : "friend.request-received",
+    senderEmail: req.auth.email,
+    targetEmail,
+  });
+  res.status(201).json(result);
+});
+
+// Directly sending friend request toward another user by email param
+router.post("/users/:email/friends", requireAuth, async (req, res) => {
+  const targetEmail = req.params.email.trim().toLowerCase();
+  const result = await sendFriendRequest(req.auth.email, targetEmail);
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: result.accepted ? "friend.accepted" : "friend.request-received",
+    senderEmail: req.auth.email,
+    targetEmail,
+  });
+  res.status(201).json(result);
+});
+
+router.post("/users/:email/friend-requests", requireAuth, async (req, res) => {
+  const targetEmail = req.params.email.trim().toLowerCase();
+  const result = await sendFriendRequest(req.auth.email, targetEmail);
   req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
     eventType: result.accepted ? "friend.accepted" : "friend.request-received",
     senderEmail: req.auth.email,
@@ -205,7 +266,32 @@ router.post("/friends/requests/:requestID/reject", requireAuth, async (req, res)
   res.json(result);
 });
 
+router.post("/friends/:email/accept", requireAuth, async (req, res) => {
+  const result = await acceptFriendRequest(req.params.email, req.auth.email);
+  const otherEmail = result.senderEmail === req.auth.email ? result.receiverEmail : result.senderEmail;
+  req.app.locals.io?.to(`user:${otherEmail}`).emit("friend:event", {
+    eventType: "friend.accepted",
+    actorEmail: req.auth.email,
+  });
+  res.json(result);
+});
+
+router.post("/friends/:email/reject", requireAuth, async (req, res) => {
+  const result = await rejectFriendRequest(req.params.email, req.auth.email);
+  res.json(result);
+});
+
 router.delete("/friends/:email", requireAuth, async (req, res) => {
+  const result = await removeFriend(req.auth.email, req.params.email);
+  const targetEmail = req.params.email.toLowerCase();
+  req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {
+    eventType: "friend.removed",
+    actorEmail: req.auth.email,
+  });
+  res.json(result);
+});
+
+router.delete("/users/:email/friends", requireAuth, async (req, res) => {
   const result = await removeFriend(req.auth.email, req.params.email);
   const targetEmail = req.params.email.toLowerCase();
   req.app.locals.io?.to(`user:${targetEmail}`).emit("friend:event", {

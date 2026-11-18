@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Check, Pencil, X } from 'lucide-react'
-import { userApi, serverApi } from '../api.js'
+import { Check, Clock, Pencil, UserCheck, UserPlus, X } from 'lucide-react'
+import { friendApi, userApi, serverApi } from '../api.js'
 import { useAuth } from '../AuthContext.jsx'
 import Avatar from './Avatar.jsx'
 
 export default function UserProfilePanel({ email, serverID, onClose, onOpenSettings }) {
-  const { presence, socket } = useAuth()
+  const { user, presence, socket } = useAuth()
   const [profile, setProfile] = useState(null)
   const [serverNickname, setServerNickname] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -13,6 +13,36 @@ export default function UserProfilePanel({ email, serverID, onClose, onOpenSetti
   const [nickInput, setNickInput] = useState('')
   const [savingNick, setSavingNick] = useState(false)
   const [nickError, setNickError] = useState('')
+
+  const [friendStatus, setFriendStatus] = useState(null) // null | 'friends' | 'pending_incoming' | 'pending_outgoing' | 'none'
+  const [incomingRequestID, setIncomingRequestID] = useState(null)
+  const [sendingFriendReq, setSendingFriendReq] = useState(false)
+  const [friendFeedback, setFriendFeedback] = useState('')
+
+  const isOtherUser = Boolean(email && user?.email && email.toLowerCase() !== user.email.toLowerCase())
+
+  const loadFriendStatus = async () => {
+    if (!isOtherUser) return
+    try {
+      const data = await friendApi.list()
+      const normalized = email.toLowerCase()
+      if (data.friends?.some(f => f.email?.toLowerCase() === normalized)) {
+        setFriendStatus('friends')
+      } else {
+        const incoming = data.pendingIncoming?.find(f => f.senderEmail?.toLowerCase() === normalized)
+        if (incoming) {
+          setFriendStatus('pending_incoming')
+          setIncomingRequestID(incoming.requestID)
+        } else if (data.pendingOutgoing?.some(f => f.receiverEmail?.toLowerCase() === normalized)) {
+          setFriendStatus('pending_outgoing')
+        } else {
+          setFriendStatus('none')
+        }
+      }
+    } catch {
+      setFriendStatus('none')
+    }
+  }
 
   useEffect(() => {
     if (!email) return
@@ -43,7 +73,20 @@ export default function UserProfilePanel({ email, serverID, onClose, onOpenSetti
     }
 
     loadProfile()
-  }, [email, serverID])
+    if (isOtherUser) {
+      loadFriendStatus()
+    }
+  }, [email, serverID, isOtherUser])
+
+  // Listen for real-time friend events
+  useEffect(() => {
+    if (!socket || !isOtherUser) return
+    const onFriendEvent = () => {
+      loadFriendStatus()
+    }
+    socket.on('friend:event', onFriendEvent)
+    return () => socket.off('friend:event', onFriendEvent)
+  }, [socket, isOtherUser])
 
   // Listen for real-time nickname changes
   useEffect(() => {
@@ -66,6 +109,36 @@ export default function UserProfilePanel({ email, serverID, onClose, onOpenSetti
 
   const status = presence[email] ?? 'offline'
   const displayName = serverNickname || profile?.discordName || profile?.fullName || email
+
+  const handleSendFriendRequest = async () => {
+    setSendingFriendReq(true)
+    setFriendFeedback('')
+    try {
+      const res = await friendApi.sendRequest(email)
+      if (res?.accepted) {
+        setFriendStatus('friends')
+        setFriendFeedback('You are now friends!')
+      } else {
+        setFriendStatus('pending_outgoing')
+        setFriendFeedback('Friend request sent!')
+      }
+    } catch (err) {
+      setFriendFeedback(err.message || 'Failed to send friend request.')
+    } finally {
+      setSendingFriendReq(false)
+    }
+  }
+
+  const handleAcceptFriendRequest = async () => {
+    if (!incomingRequestID) return
+    try {
+      await friendApi.acceptRequest(incomingRequestID)
+      setFriendStatus('friends')
+      setFriendFeedback('Friend request accepted!')
+    } catch (err) {
+      setFriendFeedback(err.message || 'Failed to accept friend request.')
+    }
+  }
 
   const handleSaveNickname = async () => {
     const trimmed = nickInput.trim()
@@ -111,6 +184,39 @@ export default function UserProfilePanel({ email, serverID, onClose, onOpenSetti
               <h3 className="user-profile-name">{displayName}</h3>
               {profile.discordName && (
                 <div className="user-profile-discord">{profile.discordName}#{profile.idTag || '0000'}</div>
+              )}
+
+              {isOtherUser && (
+                <div className="user-profile-friend-action" style={{ margin: '10px 0 6px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {friendStatus === 'friends' ? (
+                    <span className="friend-badge-pill"><UserCheck size={14} /> Friends</span>
+                  ) : friendStatus === 'pending_outgoing' ? (
+                    <span className="friend-badge-pill pending"><Clock size={14} /> Request Pending</span>
+                  ) : friendStatus === 'pending_incoming' ? (
+                    <button
+                      type="button"
+                      className="btn-primary-sm"
+                      onClick={handleAcceptFriendRequest}
+                    >
+                      <Check size={14} /> Accept Friend Request
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-confirm"
+                      style={{ padding: '6px 14px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      onClick={handleSendFriendRequest}
+                      disabled={sendingFriendReq}
+                    >
+                      <UserPlus size={15} /> {sendingFriendReq ? 'Sending…' : 'Add Friend'}
+                    </button>
+                  )}
+                  {friendFeedback && (
+                    <span style={{ fontSize: 12, color: friendFeedback.includes('!') ? '#57f287' : '#ed4245' }}>
+                      {friendFeedback}
+                    </span>
+                  )}
+                </div>
               )}
 
               <div className="user-profile-divider" />

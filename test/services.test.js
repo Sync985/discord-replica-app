@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import test from "node:test";
 import {
   DirectMessageConversation,
+  Friendship,
   Message,
   OutboxEvent,
   ServerRelations,
@@ -167,6 +168,7 @@ test("voice signaling requires a valid voice-room participant", async () => {
   const originalConversationsFind = DirectMessageConversation.find;
   ServerRelations.find = () => ({ lean: async () => [] });
   DirectMessageConversation.find = () => ({ lean: async () => [] });
+  Friendship.find = () => ({ lean: async () => [] });
   const socket = {
     id: "socket-1",
     data: { auth: { email: "alice@example.com" } },
@@ -251,6 +253,7 @@ test("presence stays online until the user's last socket disconnects", async () 
     }],
   });
   DirectMessageConversation.find = () => ({ lean: async () => [] });
+  Friendship.find = () => ({ lean: async () => [] });
 
   try {
     attachChannelSocketHandlers(io);
@@ -295,6 +298,7 @@ test("authorized voice participants can join and exchange peer signaling", async
   const originalConversationsFind = DirectMessageConversation.find;
   ServerRelations.find = () => ({ lean: async () => [] });
   DirectMessageConversation.find = () => ({ lean: async () => [] });
+  Friendship.find = () => ({ lean: async () => [] });
   const emissions = [];
   let connectHandler;
   const io = {
@@ -675,4 +679,19 @@ test("Mongo schemas validate nested relations and message scope", async () => {
   });
   await relations.validate();
   assert.equal(relations.channels[0].accessRestricted, true);
+});
+
+test("friend request endpoints respond on both User and Channel APIs", async (t) => {
+  const userBaseURL = await startServer(userRouter, t);
+  const channelBaseURL = await startServer(channelRouter, t);
+
+  // Unauthenticated requests should be rejected (401, not 404 Endpoint not found)
+  assert.equal((await fetch(`${userBaseURL}/friends`)).status, 401);
+  assert.equal((await fetch(`${channelBaseURL}/friends`)).status, 401);
+  assert.equal((await fetch(`${userBaseURL}/friends/requests`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${channelBaseURL}/friends/requests`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${userBaseURL}/users/bob@example.com/friends`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${channelBaseURL}/users/bob@example.com/friends`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${userBaseURL}/users/bob@example.com/friend-requests`, { method: "POST" })).status, 401);
+  assert.equal((await fetch(`${channelBaseURL}/users/bob@example.com/friend-requests`, { method: "POST" })).status, 401);
 });

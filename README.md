@@ -11,9 +11,9 @@ Run all services with `npm start`, or start one with `npm run start:auth`, `npm 
 | Service | Default port | Main endpoints |
 | --- | ---: | --- |
 | Auth | 3000 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
-| User | 3001 | `GET /users`, `GET /users/:email`, `PATCH /users/:email`, `DELETE /users/:email` |
+| User | 3001 | `GET /users`, `GET /users/:email`, `PATCH /users/:email`, `DELETE /users/:email`, `/friends` CRUD and `/friends/requests` |
 | Server | 3002 | `/servers` CRUD and server member join/list/leave |
-| Channel | 3003 | `/channels` CRUD, channel access, channel messages, and direct-message conversations |
+| Channel | 3003 | `/channels` CRUD, channel access, channel messages, direct-message conversations, and `/friends` gateway |
 | Role | 3004 | `/roles` CRUD and server member role assignment |
 
 JWT-protected routes require an Authorization: Bearer <token> header, but route protection is incomplete as described under Known implementation gaps. Tokens issued by the Auth API currently expire after two hours. Core entities are stored in MySQL; server membership, channel access, role assignments, conversations, and messages use MongoDB.

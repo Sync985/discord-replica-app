@@ -44,6 +44,12 @@ export const userApi = {
   getProfile: (email)    => request('user', 'GET',    `/users/${encodeURIComponent(email)}/profile`),
   update: (email, data)  => request('user', 'PATCH',  `/users/${encodeURIComponent(email)}`, data),
   delete: (email)        => request('user', 'DELETE', `/users/${encodeURIComponent(email)}`),
+  // Friends
+  listFriends:       ()             => request('user', 'GET',    '/friends'),
+  sendFriendRequest: (email)        => request('user', 'POST',   '/friends/requests', { email }),
+  acceptFriendRequest: (requestID)  => request('user', 'POST',   `/friends/requests/${requestID}/accept`),
+  rejectFriendRequest: (requestID)  => request('user', 'POST',   `/friends/requests/${requestID}/reject`),
+  removeFriend:      (email)        => request('user', 'DELETE', `/friends/${encodeURIComponent(email)}`),
 }
 
 // Server
@@ -87,11 +93,11 @@ export const channelApi = {
 
 // Friend
 export const friendApi = {
-  list:          ()             => request('channel', 'GET',    '/friends'),
-  sendRequest:   (email)        => request('channel', 'POST',   '/friends/requests', { email }),
-  acceptRequest: (requestID)    => request('channel', 'POST',   `/friends/requests/${requestID}/accept`),
-  rejectRequest: (requestID)    => request('channel', 'POST',   `/friends/requests/${requestID}/reject`),
-  removeFriend:  (email)        => request('channel', 'DELETE', `/friends/${encodeURIComponent(email)}`),
+  list:          ()             => request('user', 'GET',    '/friends').catch(() => request('channel', 'GET', '/friends')),
+  sendRequest:   (email)        => request('user', 'POST',   '/friends/requests', { email }).catch(() => request('channel', 'POST', '/friends/requests', { email })),
+  acceptRequest: (requestID)    => request('user', 'POST',   `/friends/requests/${requestID}/accept`).catch(() => request('channel', 'POST', `/friends/requests/${requestID}/accept`)),
+  rejectRequest: (requestID)    => request('user', 'POST',   `/friends/requests/${requestID}/reject`).catch(() => request('channel', 'POST', `/friends/requests/${requestID}/reject`)),
+  removeFriend:  (email)        => request('user', 'DELETE', `/friends/${encodeURIComponent(email)}`).catch(() => request('channel', 'DELETE', `/friends/${encodeURIComponent(email)}`)),
 }
 
 // Role

@@ -15,6 +15,7 @@ COPY services/common ./services/common
 COPY services/connection ./services/connection
 COPY services/channel ./services/channel
 COPY services/mongo ./services/mongo
+COPY services/user ./services/user
 
 EXPOSE 3003
 

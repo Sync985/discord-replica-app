@@ -148,6 +148,9 @@ router.patch("/servers/:serverID/members/:email", requireAuth, async (req, res) 
 });
 
 router.post("/servers/:serverID/members", requireAuth, async (req, res) => {
+  if (req.body?.nickName !== undefined && typeof req.body.nickName !== "string") {
+    throw new HttpError(400, "nickName must be a string.");
+  }
   res.status(201).json(
     await joinServer(req.params.serverID, req.auth.email),
   );

@@ -37,11 +37,11 @@ function encode(value) {
 export function createToken(account) {
   const payload = {
     // id: id,
-    email: account.email,
-    discordName: account.discordName
-  }
-  const JWT_EXPIRES = 2
-  return jwt.sign(payload, jwtSecret(), { expiresIn: `${JWT_EXPIRES}h` })
+    email: typeof account === "string" ? account : account?.email,
+    discordName: typeof account === "string" ? undefined : account?.discordName,
+  };
+  const JWT_EXPIRES = 2;
+  return jwt.sign(payload, jwtSecret(), { expiresIn: `${JWT_EXPIRES}h` });
 }
 
 export function verifyToken(token) {

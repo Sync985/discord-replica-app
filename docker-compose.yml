@@ -74,6 +74,7 @@ services:
     ports:
       - 3003:3003
     volumes:
+      - ./services/user:/app/services/user
       - ./services/channel:/app/services/channel
       - ./services/common:/app/services/common
       - ./services/connection:/app/services/connection

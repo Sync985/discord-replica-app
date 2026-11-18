@@ -13,7 +13,7 @@ import {
 
 const router = Router();
 router.serviceName = "Role";
-// router.use(requireAuth);
+router.use(requireAuth);
 
 router.get("/servers/:serverID/roles", async (req, res) => {
   await requireServerMember(req.params.serverID, req.auth.email);
