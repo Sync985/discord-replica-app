@@ -422,6 +422,9 @@ export async function listConversations(email) {
 }
 
 export async function deleteEmptyConversation(conversationID, email) {
+  if (typeof conversationID !== "string" || !mongoose.Types.ObjectId.isValid(conversationID)) {
+    throw new HttpError(400, "Invalid conversation ID.");
+  }
   const conversation = await DirectMessageConversation.findById(conversationID);
   if (!conversation || !conversation.participantEmails.includes(email)) return { deleted: false };
   const messageCount = await Message.countDocuments({ conversationID });
@@ -433,6 +436,9 @@ export async function deleteEmptyConversation(conversationID, email) {
 }
 
 export async function requireConversationMember(conversationID, email, session) {
+  if (typeof conversationID !== "string" || !mongoose.Types.ObjectId.isValid(conversationID)) {
+    throw new HttpError(400, "Invalid conversation ID.");
+  }
   const query = DirectMessageConversation.findById(conversationID);
   if (session) {
     query.session(session);

@@ -69,7 +69,7 @@ router.patch("/channels/:channelID", requireAuth, async (req, res) => {
 
 router.delete("/channels/:channelID", requireAuth, async (req, res) => {
   const channel = await getChannel(req.params.channelID);
-  const { relations } = await requireServerCreator(channel.serverID, req.auth.email);
+  const relations = await requireServerCreator(channel.serverID, req.auth.email);
   const deleted = await deleteChannel(req.params.channelID);
   await req.app.locals.publishChannelEvent("channel.deleted", {
     room: { type: "server", id: channel.serverID },

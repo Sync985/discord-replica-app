@@ -101,7 +101,7 @@ export default function MessagePane({
   }, [target?.type, target?.id])
 
   const loadMessages = useCallback(async () => {
-    if (!target || target.type === 'voice') return
+    if (!target || target.type === 'voice' || !target.id) return
     const requestTargetKey = targetKey
     try {
       const msgs = target.type === 'channel'
@@ -132,7 +132,7 @@ export default function MessagePane({
   }, [target?.type, target?.id, loadMessages])
 
   useEffect(() => {
-    if (!target || target.type === 'voice' || !socket) return
+    if (!target || target.type === 'voice' || !target.id || !socket) return
     const room = { type: target.type === 'dm' ? 'dm' : 'channel', id: target.id }
 
     const joinRoom = () => {

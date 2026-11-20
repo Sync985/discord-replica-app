@@ -85,7 +85,10 @@ export default function ChannelSidebar({
     if (!socket || !serverID) return
     const room = { type: 'server', id: serverID }
     const refreshChannels = () => {
-      channelApi.listForServer(serverID).then(setChannels).catch(() => setChannels([]))
+      channelApi.listForServer(serverID).then(setChannels).catch(error => {
+        setChannels([])
+        if (error.status === 404) onServerInvalidated(null)
+      })
     }
     const joinServerRoom = () => {
       socket.emit('room:join', room, response => {
